@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import PushToggle from '../../components/vendor/PushToggle';
 import FestivalBanner from '../../components/vendor/FestivalBanner';
+import { VENDOR_CHANNEL_URL } from '../../lib/config';
 import { PageHeader, StatCard, Card, SectionTitle, StatusBadge, EmptyState, PageLoader, Modal, formatF } from '../../components/vendor/ui';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -194,6 +195,22 @@ export default function Dashboard() {
         {/* Colonne droite */}
         <aside className="space-y-6">
           <PushToggle />
+
+          <a
+            href={VENDOR_CHANNEL_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center gap-4 rounded-3xl bg-emerald-700 p-5 text-white transition hover:bg-emerald-800"
+          >
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white/20">
+              <BellRing size={20} aria-hidden="true" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block font-bold">Rejoignez la chaîne des vendeurs</span>
+              <span className="mt-0.5 block text-sm text-white/90">Annonces, festival et conseils de vente sur WhatsApp. Votre numéro reste privé.</span>
+            </span>
+            <ChevronRight size={18} className="shrink-0" aria-hidden="true" />
+          </a>
 
           <Card className="overflow-hidden">
             <div className="bg-ink p-5 text-white">
