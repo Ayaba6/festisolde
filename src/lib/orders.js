@@ -86,7 +86,9 @@ export function customerOrderMessage(order, store = {}) {
     case 'en cours':
       return `${hello}\n\n✅ Votre commande ${ref} est confirmée et en préparation :\n${items}\n${total}\n\nNous vous contactons pour la livraison.${tracking}`;
     case 'livré':
-      return `${hello}\n\n📦 Votre commande ${ref} est livrée. Merci pour votre confiance !\n\nDécouvrez nos autres articles : ${shop}`;
+      return `${hello}\n\n📦 Votre commande ${ref} est livrée. Merci pour votre confiance !${
+        order.id ? `\n\n⭐ Votre avis nous aide beaucoup (10 secondes) : ${SITE}/commande/${order.id}#avis` : ''
+      }\n\nDécouvrez nos autres articles : ${shop}`;
     case 'annulé':
       return `${hello}\n\nVotre commande ${ref} a été annulée. N'hésitez pas à nous écrire pour toute question.\n\nNos articles : ${shop}`;
     default:

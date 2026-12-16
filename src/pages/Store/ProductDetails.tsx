@@ -10,6 +10,8 @@ import Footer from '../Home/components/Footer';
 import { ProductCard, getProductImages, formatPrice } from './ProductCard';
 import { parseOptions } from '../../lib/productOptions';
 import { ONLINE_PAYMENT } from '@/lib/config';
+import { RatingBadge } from '../../components/reviews/StoreReviews';
+import { useStoreReviews } from '../../components/reviews/useStoreReviews';
 
 
 export default function ProductDetails() {
@@ -28,6 +30,7 @@ export default function ProductDetails() {
   const [missing, setMissing] = useState<string | null>(null);
   const [added, setAdded] = useState(false);
   const [copied, setCopied] = useState(false);
+  const reviews = useStoreReviews(store?.id, 0);
 
   useEffect(() => {
     setQuantity(1);
@@ -204,6 +207,7 @@ export default function ProductDetails() {
                 {store.is_verified && <BadgeCheck size={16} className="text-orange-600" />}
               </Link>
             )}
+            {store && <RatingBadge summary={reviews} href={`/${store.slug}#avis`} className="ml-3 align-middle" />}
 
             <h1 className="mt-5 text-3xl font-extrabold leading-tight tracking-tight md:text-4xl">{product.name}</h1>
 

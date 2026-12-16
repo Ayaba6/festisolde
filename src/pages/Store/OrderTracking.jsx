@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { Check, Clock, Truck, PackageCheck, XCircle, MessageCircle, Copy, Loader2, Store } from 'lucide-react';
 import { supabase } from '../../lib/supabaseClient';
 import { formatPrice } from './ProductCard';
+import ReviewForm from '../../components/reviews/ReviewForm';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -123,6 +124,8 @@ export default function OrderTracking() {
           <span className="text-ink-muted">Mise à jour automatique</span>
         </div>
       </div>
+
+      {order.status === 'livré' && <ReviewForm order={order} />}
 
       {/* Articles */}
       <div className="mt-6 rounded-3xl border border-stone-100 bg-white shadow-card">

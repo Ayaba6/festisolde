@@ -11,6 +11,7 @@ import FestivalBanner from '../../components/vendor/FestivalBanner';
 import OrderActions from '../../components/vendor/OrderActions';
 import WeeklyReport from '../../components/vendor/WeeklyReport';
 import OnboardingChecklist from '../../components/vendor/OnboardingChecklist';
+import VendorReviews from '../../components/vendor/VendorReviews';
 import { markShared } from '../../lib/onboarding';
 import { weeklyReport } from '../../lib/weekly';
 import { nextOrderStep } from '../../lib/orders';
@@ -302,6 +303,8 @@ export default function Dashboard() {
           </div>
         </aside>
       </div>
+
+      <VendorReviews store={store} />
     </div>
   );
 }

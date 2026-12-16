@@ -4,6 +4,8 @@ import { supabase } from '../../lib/supabaseClient';
 import { useCart } from '../../context/CartContext';
 import { ProductCard, ProductCardSkeleton } from './ProductCard';
 import { Share2, Check, ShoppingBag, BadgeCheck, MessageCircle, Search, PackageOpen, ArrowRight, PartyPopper } from 'lucide-react';
+import StoreReviews, { RatingBadge } from '../../components/reviews/StoreReviews';
+import { useStoreReviews } from '../../components/reviews/useStoreReviews';
 
 export default function PublicStore() {
   const { storeSlug } = useParams();
@@ -13,6 +15,7 @@ export default function PublicStore() {
   const [store, setStore] = useState(null);
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
+  const reviews = useStoreReviews(store?.id, 30);
   const [copied, setCopied] = useState(false);
   const [category, setCategory] = useState('Tout');
   const [query, setQuery] = useState('');
@@ -174,6 +177,7 @@ export default function PublicStore() {
                 {products.length} article{products.length > 1 ? 's' : ''}
                 {store.is_verified ? ' · Vendeur vérifié' : ''}
               </p>
+              <RatingBadge summary={reviews} href="#avis" className="mt-1" />
               {festivalStand && (
                 <Link to="/festival" className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-ink px-3 py-1 text-xs font-bold text-white hover:bg-ink-soft">
                   <PartyPopper size={13} className="text-orange-400" /> Exposant Festival FestiSolde · {festivalStand}
@@ -235,7 +239,7 @@ export default function PublicStore() {
         )}
 
         {/* Produits */}
-        <div className="pb-28 pt-6">
+        <div className={reviews?.count ? 'pb-4 pt-6' : 'pb-28 pt-6'}>
           {visibleProducts.length > 0 ? (
             <div className="grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-3 lg:grid-cols-4 lg:gap-x-6">
               {visibleProducts.map((product) => (
@@ -256,6 +260,12 @@ export default function PublicStore() {
             </div>
           )}
         </div>
+
+        {reviews?.count > 0 && (
+          <div className="pb-24">
+            <StoreReviews summary={reviews} storeName={store.name} />
+          </div>
+        )}
       </div>
 
       <footer className="border-t border-stone-100 bg-stone-50">
