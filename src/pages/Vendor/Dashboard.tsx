@@ -8,6 +8,8 @@ import {
 } from 'lucide-react';
 import PushToggle from '../../components/vendor/PushToggle';
 import FestivalBanner from '../../components/vendor/FestivalBanner';
+import OrderActions from '../../components/vendor/OrderActions';
+import { nextOrderStep } from '../../lib/orders';
 import { VENDOR_CHANNEL_URL } from '../../lib/config';
 import { PageHeader, StatCard, Card, SectionTitle, StatusBadge, EmptyState, PageLoader, Modal, formatF } from '../../components/vendor/ui';
 
@@ -47,6 +49,19 @@ export default function Dashboard() {
     }
     setLoading(false);
   }
+
+  const changeStatus = async (order: any, status: string) => {
+    if (status === 'annulé' && !window.confirm('Annuler cette commande ? Le stock des articles sera remis en vente.')) return false;
+    const previous = orders;
+    setOrders((list) => list.map((o) => (o.id === order.id ? { ...o, status } : o)));
+    const { error } = await supabase.from('orders').update({ status }).eq('id', order.id);
+    if (error) {
+      setOrders(previous);
+      alert(error.message);
+      return false;
+    }
+    return true;
+  };
 
   if (loading) return <PageLoader label="Chargement de votre boutique…" />;
 
@@ -162,7 +177,8 @@ export default function Dashboard() {
           {orders.length > 0 ? (
             <Card as="ul" className="divide-y divide-stone-100">
               {orders.slice(0, 6).map((o) => (
-                <li key={o.id} className="flex items-center gap-4 p-4">
+                <li key={o.id} className="p-4">
+                  <div className="flex items-center gap-4">
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-stone-100 text-sm font-bold text-ink-soft">
                     {o.customer_name?.charAt(0)?.toUpperCase() || '?'}
                   </span>
@@ -179,6 +195,10 @@ export default function Dashboard() {
                       <StatusBadge status={o.status} />
                     </div>
                   </div>
+                  </div>
+                  {nextOrderStep(o.status) && (
+                    <OrderActions order={o} store={store} onStatus={changeStatus} className="mt-3 sm:pl-14" />
+                  )}
                 </li>
               ))}
             </Card>

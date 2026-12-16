@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '../../lib/supabaseClient';
 import { Link } from 'react-router-dom';
-import { Plus, Trash2, Pencil, Package, Search, ExternalLink } from 'lucide-react';
+import { Plus, Trash2, Pencil, Package, Search, ExternalLink, Copy } from 'lucide-react';
 import AddProductModal from './AddProductModal';
 import { removeProductImages } from '../../lib/storage';
 import { PageHeader, Card, EmptyState, PageLoader, formatF } from '../../components/vendor/ui';
@@ -19,6 +19,7 @@ export default function ManageProducts() {
   const [loading, setLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<any>(null);
+  const [duplicating, setDuplicating] = useState<any>(null);
   const [storeId, setStoreId] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<'all' | 'low' | 'out'>('all');
@@ -55,8 +56,9 @@ export default function ManageProducts() {
     removeProductImages([p.image_url, ...(Array.isArray(p.images) ? p.images : [])]);
   };
 
-  const openNew = () => { setEditingProduct(null); setIsModalOpen(true); };
-  const openEdit = (p: any) => { setEditingProduct(p); setIsModalOpen(true); };
+  const openNew = () => { setEditingProduct(null); setDuplicating(null); setIsModalOpen(true); };
+  const openEdit = (p: any) => { setEditingProduct(p); setDuplicating(null); setIsModalOpen(true); };
+  const openDuplicate = (p: any) => { setEditingProduct(null); setDuplicating(p); setIsModalOpen(true); };
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -128,7 +130,8 @@ export default function ManageProducts() {
                   <p className="text-sm font-bold text-ink">{formatF(priceOf(p))}</p>
                   <div className="mt-1"><StockPill stock={p.stock_quantity} /></div>
                 </div>
-                <div className="flex flex-col gap-1">
+                <div className="grid grid-cols-2 gap-1">
+                  <button onClick={() => openDuplicate(p)} className="rounded-lg p-2.5 text-ink-soft hover:bg-stone-100" aria-label={`Dupliquer ${p.name}`} title="Dupliquer (variante)"><Copy size={17} /></button>
                   <button onClick={() => openEdit(p)} className="rounded-lg p-2.5 text-ink-soft hover:bg-stone-100" aria-label={`Modifier ${p.name}`}><Pencil size={17} /></button>
                   <button onClick={() => handleDelete(p)} className="rounded-lg p-2.5 text-ink-soft hover:bg-red-50 hover:text-red-600" aria-label={`Supprimer ${p.name}`}><Trash2 size={17} /></button>
                 </div>
@@ -175,6 +178,7 @@ export default function ManageProducts() {
                       <td className="px-5 py-3">
                         <div className="flex justify-end gap-1">
                           <Link to={`/produit/${p.id}`} target="_blank" className="rounded-lg p-2 text-ink-muted hover:bg-stone-100 hover:text-ink" aria-label={`Voir ${p.name}`}><ExternalLink size={17} /></Link>
+                          <button onClick={() => openDuplicate(p)} className="rounded-lg p-2 text-ink-muted hover:bg-stone-100 hover:text-ink" aria-label={`Dupliquer ${p.name}`} title="Dupliquer (variante)"><Copy size={17} /></button>
                           <button onClick={() => openEdit(p)} className="rounded-lg p-2 text-ink-muted hover:bg-stone-100 hover:text-ink" aria-label={`Modifier ${p.name}`}><Pencil size={17} /></button>
                           <button onClick={() => handleDelete(p)} className="rounded-lg p-2 text-ink-muted hover:bg-red-50 hover:text-red-600" aria-label={`Supprimer ${p.name}`}><Trash2 size={17} /></button>
                         </div>
@@ -194,7 +198,8 @@ export default function ManageProducts() {
         <AddProductModal
           storeId={storeId}
           productToEdit={editingProduct}
-          onClose={() => { setIsModalOpen(false); setEditingProduct(null); }}
+          duplicateFrom={duplicating}
+          onClose={() => { setIsModalOpen(false); setEditingProduct(null); setDuplicating(null); }}
           onRefresh={() => fetchProducts()}
         />
       )}

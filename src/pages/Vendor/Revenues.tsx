@@ -3,7 +3,8 @@ import { supabase } from '../../lib/supabaseClient';
 import { Link } from 'react-router-dom';
 import { Wallet, TrendingUp, Users, Download, Search, ShoppingBag, Clock, FileText, Info, Loader2, MapPin, Receipt } from 'lucide-react';
 import { PageHeader, StatCard, Card, StatusBadge, EmptyState, PageLoader, Modal, Field, formatF } from '../../components/vendor/ui';
-import { lineUnitPrice, orderReference, ordersToCsv, downloadCsv } from '../../lib/orders';
+import { lineUnitPrice, orderReference, ordersToCsv, downloadCsv, nextOrderStep } from '../../lib/orders';
+import OrderActions from '../../components/vendor/OrderActions';
 
 // La bibliothèque PDF n'est chargée qu'à l'ouverture d'une facture.
 const InvoiceDownload = lazy(() => import('./InvoiceDownload'));
@@ -22,18 +23,30 @@ export default function Revenues() {
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('tous');
   const [balance, setBalance] = useState(0);
-  const [selectedOrder, setSelectedOrder] = useState<any>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [store, setStore] = useState<any>(null);
   const [showWithdraw, setShowWithdraw] = useState(false);
   const [showExport, setShowExport] = useState(false);
   const [notice, setNotice] = useState<{ type: 'ok' | 'error'; text: string } | null>(null);
 
   useEffect(() => { fetchSalesData(); }, []);
 
+  // Nouvelles commandes en direct, sans recharger la page.
+  useEffect(() => {
+    if (!store?.id) return;
+    const channel = supabase
+      .channel(`revenus-${store.id}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'orders', filter: `store_id=eq.${store.id}` }, () => fetchSalesData())
+      .subscribe();
+    return () => { supabase.removeChannel(channel); };
+  }, [store?.id]);
+
   async function fetchSalesData() {
     const { data: { user } } = await supabase.auth.getUser();
     if (user) {
-      const { data: store } = await supabase.from('stores').select('id').eq('owner_id', user.id).maybeSingle();
+      const { data: store } = await supabase.from('stores').select('id, name, slug').eq('owner_id', user.id).maybeSingle();
       if (store) {
+        setStore(store);
         const [{ data: wallet }, { data: salesData }] = await Promise.all([
           supabase.from('wallets').select('balance').eq('store_id', store.id).maybeSingle(),
           supabase.from('orders').select('*').eq('store_id', store.id).order('created_at', { ascending: false }),
@@ -51,17 +64,21 @@ export default function Revenues() {
   };
 
   const handleStatusChange = async (order: any, newStatus: string) => {
-    if (newStatus === 'annulé' && !window.confirm('Annuler cette commande ? Le stock des articles sera remis en vente.')) return;
+    if (newStatus === order.status) return false;
+    if (newStatus === 'annulé' && !window.confirm('Annuler cette commande ? Le stock des articles sera remis en vente.')) return false;
     const previous = sales;
     setSales((list) => list.map((o) => (o.id === order.id ? { ...o, status: newStatus } : o)));
     const { error } = await supabase.from('orders').update({ status: newStatus }).eq('id', order.id);
     if (error) {
       setSales(previous);
       flash('error', error.message);
-    } else {
-      fetchSalesData(); // le solde peut avoir changé (commande payée livrée)
+      return false;
     }
+    fetchSalesData(); // le solde peut avoir changé (commande payée livrée)
+    return true;
   };
+
+  const selectedOrder = sales.find((s) => s.id === selectedId) || null;
 
   const stats = useMemo(() => {
     const valid = sales.filter((s) => s.status !== 'annulé');
@@ -174,15 +191,11 @@ export default function Revenues() {
                     <p className="text-xs text-ink-muted">À encaisser</p>
                   )}
                 </div>
-                <select
-                  value={sale.status || 'nouveau'}
-                  onChange={(e) => handleStatusChange(sale, e.target.value)}
-                  aria-label={`Statut de la commande ${orderReference(sale)}`}
-                  className="rounded-xl border border-stone-200 bg-white py-2 pl-3 pr-8 text-sm font-semibold text-ink outline-none focus:border-orange-500"
-                >
-                  {STATUS_OPTIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-                </select>
-                <button onClick={() => setSelectedOrder(sale)} className="rounded-xl p-2.5 text-ink-muted hover:bg-stone-100 hover:text-ink" aria-label="Voir le détail">
+                <div className="flex items-center gap-2">
+                  <span className={nextOrderStep(sale.status) ? 'hidden sm:block' : ''}><StatusBadge status={sale.status} /></span>
+                  <OrderActions order={sale} store={store} onStatus={handleStatusChange} showCancel />
+                </div>
+                <button onClick={() => setSelectedId(sale.id)} className="rounded-xl p-2.5 text-ink-muted hover:bg-stone-100 hover:text-ink" aria-label="Voir le détail">
                   <FileText size={18} />
                 </button>
               </div>
@@ -200,7 +213,7 @@ export default function Revenues() {
         />
       )}
       {showExport && <ExportModal sales={sales} onClose={() => setShowExport(false)} />}
-      {selectedOrder && <OrderModal order={selectedOrder} onClose={() => setSelectedOrder(null)} />}
+      {selectedOrder && <OrderModal order={selectedOrder} store={store} onStatus={handleStatusChange} onClose={() => setSelectedId(null)} />}
     </div>
   );
 }
@@ -291,7 +304,7 @@ function ExportModal({ sales, onClose }: any) {
   );
 }
 
-function OrderModal({ order, onClose }: any) {
+function OrderModal({ order, store, onStatus, onClose }: any) {
   return (
     <Modal title={`Commande #${orderReference(order)}`} subtitle={new Date(order.created_at).toLocaleString('fr-FR', { dateStyle: 'long', timeStyle: 'short' })} onClose={onClose} size="max-w-lg">
       <div className="space-y-5 p-6">
@@ -332,6 +345,21 @@ function OrderModal({ order, onClose }: any) {
         <div className="flex items-baseline justify-between border-t border-stone-100 pt-4">
           <span className="font-bold">Total</span>
           <span className="text-2xl font-extrabold">{formatF(order.total_amount)}</span>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-stone-100 p-3">
+          <OrderActions order={order} store={store} onStatus={onStatus} />
+          <label className="flex items-center gap-2 text-sm text-ink-muted">
+            Corriger
+            <select
+              value={order.status || 'nouveau'}
+              onChange={(e) => onStatus(order, e.target.value)}
+              aria-label={`Statut de la commande ${orderReference(order)}`}
+              className="rounded-xl border border-stone-200 bg-white py-1.5 pl-3 pr-8 text-sm font-semibold text-ink outline-none focus:border-orange-500"
+            >
+              {STATUS_OPTIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+            </select>
+          </label>
         </div>
 
         <div className="grid grid-cols-2 gap-3">

@@ -42,3 +42,60 @@ export function downloadCsv(filename, content) {
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+
+// ---------------------------------------------------------------------
+// Traitement des commandes par le vendeur : étape suivante + message au client
+// ---------------------------------------------------------------------
+const SITE = 'https://festisolde.com';
+
+// Numéro WhatsApp du client (8 chiffres burkinabè -> indicatif 226 ajouté).
+export const customerWaPhone = (phone) => {
+  let d = String(phone || '').replace(/\D/g, '');
+  if (d.startsWith('00')) d = d.slice(2);
+  if (/^\d{8}$/.test(d)) d = `226${d}`;
+  return d.length >= 8 ? d : '';
+};
+
+// Étape suivante d'une commande (null quand il n'y a plus rien à faire).
+export function nextOrderStep(status) {
+  switch (status || 'nouveau') {
+    case 'nouveau':
+    case 'en_attente':
+      return { to: 'en cours', label: 'Confirmer', done: 'Commande confirmée' };
+    case 'en cours':
+      return { to: 'livré', label: 'Marquer livrée', done: 'Commande livrée' };
+    default:
+      return null;
+  }
+}
+
+const fcfa = (v) => `${Math.round(Number(v) || 0).toLocaleString('fr-FR')} FCFA`;
+const firstName = (name) => String(name || '').trim().split(/\s+/)[0] || '';
+
+// Message envoyé au client selon le statut de sa commande.
+export function customerOrderMessage(order, store = {}) {
+  const ref = `#${orderReference(order)}`;
+  const hello = `Bonjour${firstName(order.customer_name) ? ` ${firstName(order.customer_name)}` : ''}, ici ${store.name || 'votre vendeur'} sur FestiSolde.`;
+  const items = (order.items || []).map((i) => `• ${i.quantity} × ${i.name}`).join('\n');
+  const paid = order.payment_status === 'paye';
+  const total = `Total : ${fcfa(order.total_amount)}${paid ? ' (déjà payé en ligne)' : ' (à régler à la livraison)'}`;
+  const tracking = order.id ? `\n\nSuivre votre commande : ${SITE}/commande/${order.id}` : '';
+  const shop = store.slug ? `${SITE}/${store.slug}` : SITE;
+
+  switch (order.status || 'nouveau') {
+    case 'en cours':
+      return `${hello}\n\n✅ Votre commande ${ref} est confirmée et en préparation :\n${items}\n${total}\n\nNous vous contactons pour la livraison.${tracking}`;
+    case 'livré':
+      return `${hello}\n\n📦 Votre commande ${ref} est livrée. Merci pour votre confiance !\n\nDécouvrez nos autres articles : ${shop}`;
+    case 'annulé':
+      return `${hello}\n\nVotre commande ${ref} a été annulée. N'hésitez pas à nous écrire pour toute question.\n\nNos articles : ${shop}`;
+    default:
+      return `${hello}\n\nNous avons bien reçu votre commande ${ref} :\n${items}\n${total}\n\nNous revenons vers vous très vite.${tracking}`;
+  }
+}
+
+export function customerWhatsappUrl(order, store) {
+  const phone = customerWaPhone(order?.customer_phone);
+  if (!phone) return null;
+  return `https://wa.me/${phone}?text=${encodeURIComponent(customerOrderMessage(order, store))}`;
+}
