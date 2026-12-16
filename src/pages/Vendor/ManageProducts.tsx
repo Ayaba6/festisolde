@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '../../lib/supabaseClient';
 import { Link } from 'react-router-dom';
-import { Plus, Trash2, Pencil, Package, Search, ExternalLink, Copy } from 'lucide-react';
+import { Plus, Trash2, Pencil, Package, Search, ExternalLink, Copy, Share2 } from 'lucide-react';
+import ShareModal from '../../components/vendor/ShareModal';
 import AddProductModal from './AddProductModal';
 import { removeProductImages } from '../../lib/storage';
 import { PageHeader, Card, EmptyState, PageLoader, formatF } from '../../components/vendor/ui';
@@ -21,6 +22,8 @@ export default function ManageProducts() {
   const [editingProduct, setEditingProduct] = useState<any>(null);
   const [duplicating, setDuplicating] = useState<any>(null);
   const [storeId, setStoreId] = useState<string | null>(null);
+  const [store, setStore] = useState<any>(null);
+  const [sharing, setSharing] = useState<any>(null); // produit, ou 'catalogue'
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<'all' | 'low' | 'out'>('all');
 
@@ -31,9 +34,10 @@ export default function ManageProducts() {
     try {
       const { data: { user } } = await supabase.auth.getUser();
       if (user) {
-        const { data: store } = await supabase.from('stores').select('id').eq('owner_id', user.id).maybeSingle();
+        const { data: store } = await supabase.from('stores').select('id, name, slug').eq('owner_id', user.id).maybeSingle();
         if (store) {
           setStoreId(store.id);
+          setStore(store);
           await fetchProducts(store.id);
         }
       }
@@ -84,7 +88,14 @@ export default function ManageProducts() {
       <PageHeader
         title="Mes produits"
         subtitle={`${products.length} article${products.length > 1 ? 's' : ''} en vente`}
-        actions={<button onClick={openNew} className="shop-btn-primary"><Plus size={18} /> Ajouter un produit</button>}
+        actions={
+          <>
+            {products.length > 0 && (
+              <button onClick={() => setSharing('catalogue')} className="shop-btn-ghost"><Share2 size={18} /> Partager mes promos</button>
+            )}
+            <button onClick={openNew} className="shop-btn-primary"><Plus size={18} /> Ajouter un produit</button>
+          </>
+        }
       />
 
       {products.length === 0 ? (
@@ -131,6 +142,7 @@ export default function ManageProducts() {
                   <div className="mt-1"><StockPill stock={p.stock_quantity} /></div>
                 </div>
                 <div className="grid grid-cols-2 gap-1">
+                  <button onClick={() => setSharing(p)} className="rounded-lg p-2.5 text-orange-600 hover:bg-orange-50" aria-label={`Partager ${p.name}`} title="Partager"><Share2 size={17} /></button>
                   <button onClick={() => openDuplicate(p)} className="rounded-lg p-2.5 text-ink-soft hover:bg-stone-100" aria-label={`Dupliquer ${p.name}`} title="Dupliquer (variante)"><Copy size={17} /></button>
                   <button onClick={() => openEdit(p)} className="rounded-lg p-2.5 text-ink-soft hover:bg-stone-100" aria-label={`Modifier ${p.name}`}><Pencil size={17} /></button>
                   <button onClick={() => handleDelete(p)} className="rounded-lg p-2.5 text-ink-soft hover:bg-red-50 hover:text-red-600" aria-label={`Supprimer ${p.name}`}><Trash2 size={17} /></button>
@@ -178,6 +190,7 @@ export default function ManageProducts() {
                       <td className="px-5 py-3">
                         <div className="flex justify-end gap-1">
                           <Link to={`/produit/${p.id}`} target="_blank" className="rounded-lg p-2 text-ink-muted hover:bg-stone-100 hover:text-ink" aria-label={`Voir ${p.name}`}><ExternalLink size={17} /></Link>
+                          <button onClick={() => setSharing(p)} className="rounded-lg p-2 text-orange-600 hover:bg-orange-50" aria-label={`Partager ${p.name}`} title="Partager"><Share2 size={17} /></button>
                           <button onClick={() => openDuplicate(p)} className="rounded-lg p-2 text-ink-muted hover:bg-stone-100 hover:text-ink" aria-label={`Dupliquer ${p.name}`} title="Dupliquer (variante)"><Copy size={17} /></button>
                           <button onClick={() => openEdit(p)} className="rounded-lg p-2 text-ink-muted hover:bg-stone-100 hover:text-ink" aria-label={`Modifier ${p.name}`}><Pencil size={17} /></button>
                           <button onClick={() => handleDelete(p)} className="rounded-lg p-2 text-ink-muted hover:bg-red-50 hover:text-red-600" aria-label={`Supprimer ${p.name}`}><Trash2 size={17} /></button>
@@ -194,6 +207,14 @@ export default function ManageProducts() {
         </>
       )}
 
+      {sharing && (
+        <ShareModal
+          product={sharing === 'catalogue' ? null : sharing}
+          products={products}
+          store={store}
+          onClose={() => setSharing(null)}
+        />
+      )}
       {isModalOpen && (
         <AddProductModal
           storeId={storeId}
