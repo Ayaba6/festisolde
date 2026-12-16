@@ -9,6 +9,8 @@ import {
 import PushToggle from '../../components/vendor/PushToggle';
 import FestivalBanner from '../../components/vendor/FestivalBanner';
 import OrderActions from '../../components/vendor/OrderActions';
+import WeeklyReport from '../../components/vendor/WeeklyReport';
+import { weeklyReport } from '../../lib/weekly';
 import { nextOrderStep } from '../../lib/orders';
 import { VENDOR_CHANNEL_URL } from '../../lib/config';
 import { PageHeader, StatCard, Card, SectionTitle, StatusBadge, EmptyState, PageLoader, Modal, formatF } from '../../components/vendor/ui';
@@ -19,6 +21,8 @@ export default function Dashboard() {
   const [store, setStore] = useState<any>(null);
   const [products, setProducts] = useState<any[]>([]);
   const [orders, setOrders] = useState<any[]>([]);
+  const [counterSales, setCounterSales] = useState<any[]>([]);
+  const [analytics, setAnalytics] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [showBoostModal, setShowBoostModal] = useState(false);
@@ -40,12 +44,18 @@ export default function Dashboard() {
     const { data: storeData } = await supabase.from('stores').select('*').eq('owner_id', user.id).maybeSingle();
     if (storeData) {
       setStore(storeData);
-      const [productsRes, ordersRes] = await Promise.all([
+      const since = new Date(Date.now() - 14 * DAY).toISOString().slice(0, 10);
+      const [productsRes, ordersRes, counterRes, analyticsRes] = await Promise.all([
         supabase.from('products').select('*').eq('store_id', storeData.id).order('created_at', { ascending: false }),
         supabase.from('orders').select('*').eq('store_id', storeData.id).order('created_at', { ascending: false }),
+        // Ventes au comptoir (ignorées si la caisse n'est pas activée) et visites, pour le bilan.
+        supabase.from('store_sales').select('total_amount, status, created_at, items, customer_name, customer_phone').eq('store_id', storeData.id).limit(2000),
+        supabase.from('store_analytics').select('visit_date, views_count').eq('store_id', storeData.id).gte('visit_date', since),
       ]);
       setProducts(productsRes.data || []);
       setOrders(ordersRes.data || []);
+      setCounterSales(counterRes.error ? [] : counterRes.data || []);
+      setAnalytics(analyticsRes.error ? [] : analyticsRes.data || []);
     }
     setLoading(false);
   }
@@ -162,6 +172,8 @@ export default function Dashboard() {
           )}
         </div>
       )}
+
+      <WeeklyReport report={weeklyReport({ orders, counterSales, analytics, products })} />
 
       {/* Chiffres clés */}
       <div className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-4">
