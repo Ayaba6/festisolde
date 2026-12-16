@@ -26,16 +26,24 @@ const FONT_SPECS = [
 let fontsPromise = null;
 export function loadFonts() {
   if (fontsPromise) return fontsPromise;
-  if (!document.getElementById('studio-fonts')) {
-    const link = document.createElement('link');
-    link.id = 'studio-fonts';
-    link.rel = 'stylesheet';
-    link.href = FONT_URL;
-    document.head.appendChild(link);
-  }
+  // La feuille de style doit être chargée avant document.fonts.load,
+  // sinon les polices sont inconnues et la promesse se résout tout de suite sans rien charger.
+  const cssLoaded = new Promise((resolve) => {
+    let link = document.getElementById('studio-fonts');
+    if (link?.sheet) return resolve();
+    if (!link) {
+      link = document.createElement('link');
+      link.id = 'studio-fonts';
+      link.rel = 'stylesheet';
+      link.href = FONT_URL;
+      document.head.appendChild(link);
+    }
+    link.addEventListener('load', resolve, { once: true });
+    link.addEventListener('error', resolve, { once: true });
+  });
   fontsPromise = Promise.race([
-    Promise.all(FONT_SPECS.map((f) => document.fonts.load(f).catch(() => {}))),
-    new Promise((r) => setTimeout(r, 5000)),
+    cssLoaded.then(() => Promise.all(FONT_SPECS.map((f) => document.fonts.load(f).catch(() => {})))),
+    new Promise((r) => setTimeout(r, 8000)),
   ]);
   return fontsPromise;
 }

@@ -1,10 +1,11 @@
-// Studio pub : le vendeur crée ses vidéos promo à partir de ses produits.
+// Studio pub : le vendeur crée ses vidéos promo et ses affiches à partir de ses produits.
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Crown, Package } from 'lucide-react';
+import { Crown, Package, Video, Image as ImageIcon } from 'lucide-react';
 import { supabase } from '../../lib/supabaseClient';
 import { PageHeader, PageLoader, EmptyState } from '../../components/vendor/ui';
 import StudioEditor from '../../components/studio/StudioEditor';
+import PosterEditor from '../../components/studio/PosterEditor';
 import StudioProModal from '../../components/studio/StudioProModal';
 
 export default function Studio() {
@@ -12,6 +13,7 @@ export default function Studio() {
   const [products, setProducts] = useState(null);
   const [status, setStatus] = useState({ credits: 0, pro: false, pending: [] });
   const [showPro, setShowPro] = useState(false);
+  const [tab, setTab] = useState(() => localStorage.getItem('fs_studio_tab') || 'video');
   const [error, setError] = useState(null);
 
   const refreshStatus = useCallback(async () => {
@@ -23,7 +25,7 @@ export default function Studio() {
     (async () => {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return;
-      const { data: s } = await supabase.from('stores').select('id, name, logo_url').eq('owner_id', user.id).maybeSingle();
+      const { data: s } = await supabase.from('stores').select('id, name, logo_url, whatsapp_number').eq('owner_id', user.id).maybeSingle();
       setStore(s);
       if (!s) { setProducts([]); return; }
       const { data: p, error: e } = await supabase
@@ -69,7 +71,7 @@ export default function Studio() {
       <PageHeader
         eyebrow="Booster mes ventes"
         title="Studio pub"
-        subtitle="Créez en 1 minute une vidéo promo de vos produits pour WhatsApp, TikTok et Facebook."
+        subtitle="Créez en 1 minute vidéos et affiches promo pour WhatsApp, TikTok, Facebook ou à imprimer."
         actions={
           <button type="button" onClick={() => setShowPro(true)} className={`shop-btn px-5 py-2.5 ${status.pro || status.credits ? 'bg-amber-400 text-ink hover:bg-amber-300' : 'bg-amber-50 text-amber-900 ring-1 ring-amber-200 hover:bg-amber-100'}`}>
             <Crown size={16} /> {chip}
@@ -78,7 +80,19 @@ export default function Studio() {
       />
       {error && <p className="mb-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
 
-      {!store || products.length === 0 ? (
+      <div className="mb-6 flex rounded-full bg-white p-1 ring-1 ring-stone-200 sm:w-fit" role="tablist">
+        {[['video', 'Vidéos', Video], ['affiches', 'Affiches', ImageIcon]].map(([k, l, Icon]) => (
+          <button key={k} type="button" role="tab" aria-selected={tab === k}
+            onClick={() => { setTab(k); localStorage.setItem('fs_studio_tab', k); }}
+            className={`flex flex-1 items-center justify-center gap-2 rounded-full px-6 py-2.5 text-sm font-bold sm:flex-none ${tab === k ? 'bg-ink text-white' : 'text-ink-muted'}`}>
+            <Icon size={16} /> {l}
+          </button>
+        ))}
+      </div>
+
+      {store && tab === 'affiches' ? (
+        <PosterEditor products={products} store={store} isPro={!!status.pro} onOpenPro={() => setShowPro(true)} />
+      ) : !store || products.length === 0 ? (
         <EmptyState
           icon={Package}
           title={store ? 'Aucun produit pour l\'instant' : 'Créez d\'abord votre boutique'}

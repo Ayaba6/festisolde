@@ -54,7 +54,7 @@ export default function StudioProModal({ status, storeName, onClose, onRequest }
   }
 
   return (
-    <Modal title="Vidéos sans filigrane" subtitle="Des pubs pro, sans payer de graphiste" onClose={onClose} size="max-w-lg">
+    <Modal title="Studio pub Pro" subtitle="Des pubs pro, sans payer de graphiste" onClose={onClose} size="max-w-lg">
       <div className="space-y-5 p-6">
         <div className="grid grid-cols-2 gap-3">
           <div
@@ -80,7 +80,7 @@ export default function StudioProModal({ status, storeName, onClose, onRequest }
             <span className="absolute -top-2.5 right-3 rounded-full bg-orange-600 px-2 py-0.5 text-[10px] font-bold text-white">Le plus rentable</span>
             <p className="flex items-center gap-1.5 font-bold"><Crown size={16} className="text-amber-500" /> Pro</p>
             <p className="mt-1"><span className="text-2xl font-extrabold">{formatF(prices.pro)}</span><span className="text-xs text-ink-muted"> / {prices.pro_days} j</span></p>
-            <p className="mt-3 text-sm text-ink-muted">Vidéos illimitées</p>
+            <p className="mt-3 text-sm text-ink-muted">Vidéos illimitées + toutes les affiches</p>
           </div>
         </div>
 
