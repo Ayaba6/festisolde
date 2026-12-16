@@ -1,0 +1,101 @@
+// Studio pub : le vendeur crée ses vidéos promo à partir de ses produits.
+import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Crown, Package } from 'lucide-react';
+import { supabase } from '../../lib/supabaseClient';
+import { PageHeader, PageLoader, EmptyState } from '../../components/vendor/ui';
+import StudioEditor from '../../components/studio/StudioEditor';
+import StudioProModal from '../../components/studio/StudioProModal';
+
+export default function Studio() {
+  const [store, setStore] = useState(null);
+  const [products, setProducts] = useState(null);
+  const [status, setStatus] = useState({ credits: 0, pro: false, pending: [] });
+  const [showPro, setShowPro] = useState(false);
+  const [error, setError] = useState(null);
+
+  const refreshStatus = useCallback(async () => {
+    const { data, error: e } = await supabase.rpc('studio_status');
+    if (!e && data) setStatus(data);
+  }, []);
+
+  useEffect(() => {
+    (async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+      const { data: s } = await supabase.from('stores').select('id, name, logo_url').eq('owner_id', user.id).maybeSingle();
+      setStore(s);
+      if (!s) { setProducts([]); return; }
+      const { data: p, error: e } = await supabase
+        .from('products')
+        .select('id, name, price, sale_price, image_url, images')
+        .eq('store_id', s.id)
+        .order('created_at', { ascending: false });
+      if (e) setError(e.message);
+      setProducts(p || []);
+      refreshStatus();
+    })();
+  }, [refreshStatus]);
+
+  // Validation par l'admin : les droits se mettent à jour quand le vendeur revient sur l'onglet
+  useEffect(() => {
+    const onFocus = () => refreshStatus();
+    window.addEventListener('focus', onFocus);
+    return () => window.removeEventListener('focus', onFocus);
+  }, [refreshStatus]);
+
+  const consumeVideo = async (clean) => {
+    const { data, error: e } = await supabase.rpc('studio_use_video', { p_clean: clean });
+    if (e) throw new Error('Connexion impossible : vérifiez votre internet et réessayez.');
+    setStatus((s) => ({ ...s, credits: data.credits, pro: data.pro }));
+    return data;
+  };
+
+  const request = async (plan, quantity) => {
+    const { data, error: e } = await supabase.rpc('studio_request', { p_plan: plan, p_quantity: quantity });
+    if (e) throw new Error(e.message);
+    refreshStatus();
+    return data;
+  };
+
+  if (!products) return <PageLoader label="Ouverture du Studio…" />;
+
+  const chip = status.pro ? 'Pro' : status.credits ? `${status.credits} crédit${status.credits > 1 ? 's' : ''}` : 'Gratuit';
+
+  return (
+    <div>
+      <PageHeader
+        eyebrow="Booster mes ventes"
+        title="Studio pub"
+        subtitle="Créez en 1 minute une vidéo promo de vos produits pour WhatsApp, TikTok et Facebook."
+        actions={
+          <button type="button" onClick={() => setShowPro(true)} className={`shop-btn px-5 py-2.5 ${status.pro || status.credits ? 'bg-amber-400 text-ink hover:bg-amber-300' : 'bg-amber-50 text-amber-900 ring-1 ring-amber-200 hover:bg-amber-100'}`}>
+            <Crown size={16} /> {chip}
+          </button>
+        }
+      />
+      {error && <p className="mb-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+
+      {!store || products.length === 0 ? (
+        <EmptyState
+          icon={Package}
+          title={store ? 'Aucun produit pour l\'instant' : 'Créez d\'abord votre boutique'}
+          text="Le Studio utilise les photos et les prix de vos produits pour fabriquer la vidéo."
+          action={<Link to="/products-manage" className="shop-btn-primary">Ajouter un produit</Link>}
+        />
+      ) : (
+        <StudioEditor
+          products={products}
+          storeName={store.name}
+          status={status}
+          onUseVideo={consumeVideo}
+          onOpenPro={() => setShowPro(true)}
+        />
+      )}
+
+      {showPro && (
+        <StudioProModal status={status} storeName={store?.name} onClose={() => setShowPro(false)} onRequest={request} />
+      )}
+    </div>
+  );
+}

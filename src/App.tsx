@@ -32,11 +32,12 @@ const Privacy = lazy(() => import('./pages/Privacy'));
 const Terms = lazy(() => import('./pages/Terms'));
 const Festival = lazy(() => import('./pages/Festival'));
 const FestivalStand = lazy(() => import('./pages/Vendor/FestivalStand'));
+const Studio = lazy(() => import('./pages/Vendor/Studio'));
 import ShopLayout from './components/ShopLayout';
 
 import {
   LayoutDashboard, Package, LogOut, ExternalLink, Wallet,
-  Palette, Settings as SettingsIcon, Menu, X, Zap, BarChart3, Loader2, PartyPopper,
+  Palette, Settings as SettingsIcon, Menu, X, Zap, BarChart3, Loader2, PartyPopper, Clapperboard,
 } from 'lucide-react';
 
 const getSubdomain = () => window.location.hostname.split('.')[0];
@@ -50,6 +51,7 @@ const VENDOR_NAV = [
   { to: '/marketing', icon: Zap, label: 'Booster mes ventes', short: 'Boost' },
 ];
 const VENDOR_SECONDARY = [
+  { to: '/studio', icon: Clapperboard, label: 'Studio pub' },
   { to: '/festival/mon-stand', icon: PartyPopper, label: 'Mon stand festival' },
   { to: '/ma-boutique', icon: Palette, label: 'Ma vitrine' },
   { to: '/settings', icon: SettingsIcon, label: 'Paramètres' },
@@ -210,6 +212,7 @@ export default function App() {
             <Route path="/products-manage" element={user ? <ManageProducts /> : <Navigate to="/auth" />} />
             <Route path="/analytics" element={user ? <Analytics /> : <Navigate to="/auth" />} />
             <Route path="/marketing" element={user ? <RequestBoost /> : <Navigate to="/auth" />} />
+            <Route path="/studio" element={user ? <Studio /> : <Navigate to="/auth" />} />
             <Route path="/revenus" element={user ? <Revenues /> : <Navigate to="/auth" />} />
             <Route path="/withdrawal-history" element={user ? <WithdrawalHistory /> : <Navigate to="/auth" />} />
             <Route path="/ma-boutique" element={user ? <StoreSettings /> : <Navigate to="/auth" />} />
