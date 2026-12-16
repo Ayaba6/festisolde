@@ -1,6 +1,7 @@
 import { Link, useLocation } from 'react-router-dom';
 import { Store, ImageOff } from 'lucide-react';
 import { unitPrice } from '../../context/CartContext';
+import { promoActive, promoEndLabel } from '../../lib/promo';
 
 // Les images peuvent arriver en tableau, en chaîne Postgres "{a,b}" ou en URL simple.
 export const getProductImages = (product) => {
@@ -20,7 +21,8 @@ export const ProductCard = ({ product }) => {
   const images = getProductImages(product);
   const price = unitPrice(product);
   const original = Number(product.price) || 0;
-  const hasPromo = Number(product.sale_price) > 0 && Number(product.sale_price) < original;
+  const hasPromo = promoActive(product);
+  const endLabel = hasPromo && product.sale_ends_at ? promoEndLabel(product.sale_ends_at) : '';
   const discountPct = hasPromo ? Math.round(((original - price) / original) * 100) : 0;
 
   const storeName = product.stores?.name;
@@ -65,6 +67,11 @@ export const ProductCard = ({ product }) => {
           )}
         </div>
 
+        {!outOfStock && endLabel && (
+          <div className="absolute inset-x-2.5 bottom-2.5 rounded-xl bg-ink/85 py-1.5 text-center text-xs font-bold text-white backdrop-blur">
+            ⏳ {endLabel}
+          </div>
+        )}
         {outOfStock && (
           <div className="absolute inset-x-2.5 bottom-2.5 rounded-xl bg-white/90 py-2 text-center text-xs font-bold text-ink backdrop-blur">
             Épuisé

@@ -7,6 +7,7 @@ import Header from './Header';
 import Footer from './Footer';
 import { ProductCard, ProductCardSkeleton, } from '../../Store/ProductCard';
 import { unitPrice } from '../../../context/CartContext';
+import { promoActive } from '../../../lib/promo';
 
 type SortKey = 'recent' | 'price_asc' | 'price_desc' | 'promo';
 
@@ -53,7 +54,7 @@ export default function Shop() {
       const matchesCategory = categoryFromUrl === 'Tous' || p.category === categoryFromUrl;
       return matchesSearch && matchesCategory;
     });
-    const isPromo = (p: any) => Number(p.sale_price) > 0 && Number(p.sale_price) < Number(p.price);
+    const isPromo = (p: any) => promoActive(p);
     if (sort === 'price_asc') list.sort((a, b) => unitPrice(a) - unitPrice(b));
     if (sort === 'price_desc') list.sort((a, b) => unitPrice(b) - unitPrice(a));
     if (sort === 'promo') return list.filter(isPromo);

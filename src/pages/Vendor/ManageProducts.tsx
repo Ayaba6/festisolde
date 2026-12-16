@@ -1,18 +1,64 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '../../lib/supabaseClient';
 import { Link } from 'react-router-dom';
-import { Plus, Trash2, Pencil, Package, Search, ExternalLink, Copy, Share2 } from 'lucide-react';
+import { Plus, Minus, Trash2, Pencil, Package, Search, ExternalLink, Copy, Share2 } from 'lucide-react';
+import { promoActive, promoEndLabel } from '../../lib/promo';
 import ShareModal from '../../components/vendor/ShareModal';
 import AddProductModal from './AddProductModal';
 import { removeProductImages } from '../../lib/storage';
 import { PageHeader, Card, EmptyState, PageLoader, formatF } from '../../components/vendor/ui';
 
-const priceOf = (p: any) => (Number(p.sale_price) > 0 ? Number(p.sale_price) : Number(p.price) || 0);
+const priceOf = (p: any) => (promoActive(p) ? Number(p.sale_price) : Number(p.price) || 0);
 
 function StockPill({ stock }: { stock: number | null }) {
   if (stock === null || stock === undefined) return <span className="text-sm text-ink-muted">—</span>;
   const cls = stock <= 0 ? 'bg-red-50 text-red-700' : stock <= 2 ? 'bg-amber-50 text-amber-700' : 'bg-stone-100 text-ink-soft';
   return <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${cls}`}>{stock <= 0 ? 'Épuisé' : `${stock} en stock`}</span>;
+}
+
+// Stock modifiable sur place : − / + (enregistré automatiquement après une courte pause).
+function StockStepper({ product, onSaved }: { product: any; onSaved: (id: string, stock: number) => void }) {
+  const [value, setValue] = useState<number>(Number(product.stock_quantity) || 0);
+  const [state, setState] = useState<'idle' | 'saving' | 'error'>('idle');
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
+
+  if (product.stock_quantity === null || product.stock_quantity === undefined) return <StockPill stock={null} />;
+
+  const change = (delta: number) => {
+    const next = Math.max(0, value + delta);
+    setValue(next);
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(async () => {
+      setState('saving');
+      const { error } = await supabase.from('products').update({ stock_quantity: next }).eq('id', product.id);
+      if (error) {
+        setState('error');
+        setValue(Number(product.stock_quantity) || 0);
+      } else {
+        setState('idle');
+        onSaved(product.id, next);
+      }
+    }, 700);
+  };
+
+  const tone = value <= 0 ? 'text-red-700' : value <= 2 ? 'text-amber-700' : 'text-ink';
+  return (
+    <span className="inline-flex flex-col items-start gap-0.5">
+      <span className="inline-flex items-center rounded-full bg-stone-100 p-0.5">
+        <button type="button" onClick={() => change(-1)} disabled={value <= 0} className="flex h-7 w-7 items-center justify-center rounded-full text-ink-soft hover:bg-white disabled:opacity-40" aria-label={`Retirer 1 au stock de ${product.name}`}><Minus size={14} /></button>
+        <span className={`min-w-[2.5rem] text-center text-sm font-bold ${tone}`} aria-live="polite">{value <= 0 ? 'Épuisé' : value}</span>
+        <button type="button" onClick={() => change(1)} className="flex h-7 w-7 items-center justify-center rounded-full text-ink-soft hover:bg-white" aria-label={`Ajouter 1 au stock de ${product.name}`}><Plus size={14} /></button>
+      </span>
+      {state === 'saving' && <span className="text-[11px] text-ink-muted">Enregistrement…</span>}
+      {state === 'error' && <span className="text-[11px] font-semibold text-red-600">Non enregistré</span>}
+    </span>
+  );
+}
+
+function PromoEnd({ product }: { product: any }) {
+  if (!promoActive(product) || !product.sale_ends_at) return null;
+  return <span className="mt-0.5 block text-xs font-semibold text-orange-700">⏳ {promoEndLabel(product.sale_ends_at)}</span>;
 }
 
 export default function ManageProducts() {
@@ -59,6 +105,9 @@ export default function ManageProducts() {
     setProducts((list) => list.filter((x) => x.id !== p.id));
     removeProductImages([p.image_url, ...(Array.isArray(p.images) ? p.images : [])]);
   };
+
+  const onStockSaved = (id: string, stock: number) =>
+    setProducts((list) => list.map((x) => (x.id === id ? { ...x, stock_quantity: stock } : x)));
 
   const openNew = () => { setEditingProduct(null); setDuplicating(null); setIsModalOpen(true); };
   const openEdit = (p: any) => { setEditingProduct(p); setDuplicating(null); setIsModalOpen(true); };
@@ -139,7 +188,8 @@ export default function ManageProducts() {
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-semibold text-ink">{p.name}</p>
                   <p className="text-sm font-bold text-ink">{formatF(priceOf(p))}</p>
-                  <div className="mt-1"><StockPill stock={p.stock_quantity} /></div>
+                  <PromoEnd product={p} />
+                  <div className="mt-1"><StockStepper key={`${p.id}-${p.stock_quantity}`} product={p} onSaved={onStockSaved} /></div>
                 </div>
                 <div className="grid grid-cols-2 gap-1">
                   <button onClick={() => setSharing(p)} className="rounded-lg p-2.5 text-orange-600 hover:bg-orange-50" aria-label={`Partager ${p.name}`} title="Partager"><Share2 size={17} /></button>
@@ -166,7 +216,7 @@ export default function ManageProducts() {
               </thead>
               <tbody className="divide-y divide-stone-100">
                 {visible.map((p) => {
-                  const promo = Number(p.sale_price) > 0 && Number(p.sale_price) < Number(p.price);
+                  const promo = promoActive(p);
                   return (
                     <tr key={p.id} className="transition hover:bg-stone-50/50">
                       <td className="px-5 py-3">
@@ -183,8 +233,9 @@ export default function ManageProducts() {
                       <td className="px-5 py-3">
                         <p className="font-bold text-ink">{formatF(priceOf(p))}</p>
                         {promo && <p className="text-sm text-stone-400 line-through">{formatF(p.price)}</p>}
+                        <PromoEnd product={p} />
                       </td>
-                      <td className="px-5 py-3"><StockPill stock={p.stock_quantity} /></td>
+                      <td className="px-5 py-3"><StockStepper key={`${p.id}-${p.stock_quantity}`} product={p} onSaved={onStockSaved} /></td>
                       <td className="px-5 py-3 text-ink-soft">{p.sold_count || 0}</td>
                       <td className="px-5 py-3 text-ink-soft">{p.views || 0}</td>
                       <td className="px-5 py-3">

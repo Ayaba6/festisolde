@@ -54,3 +54,12 @@ describe('parseOptions (tailles / couleurs)', () => {
     expect(optionsToText('{Noir,Blanc}')).toBe('Noir, Blanc');
   });
 });
+
+describe('unitPrice et promos programmées', () => {
+  it('revient au prix normal quand la promo est terminée', () => {
+    const past = new Date(Date.now() - 60000).toISOString();
+    const future = new Date(Date.now() + 86400000).toISOString();
+    expect(unitPrice({ price: 10000, sale_price: 7500, sale_ends_at: past })).toBe(10000);
+    expect(unitPrice({ price: 10000, sale_price: 7500, sale_ends_at: future })).toBe(7500);
+  });
+});

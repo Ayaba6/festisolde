@@ -3,11 +3,12 @@ import { createContext, useContext, useState, useEffect } from 'react';
 const CartContext = createContext();
 const STORAGE_KEY = 'festi_cart';
 
-// Prix affiché au client : prix promo s'il existe, sinon prix normal.
+// Prix affiché au client : prix promo s'il existe (et n'est pas terminé), sinon prix normal.
 // (Le prix réellement facturé est recalculé côté serveur par place_order.)
 export const unitPrice = (product) => {
   const sale = Number(product?.sale_price);
-  return sale > 0 ? sale : Number(product?.price) || 0;
+  const ended = product?.sale_ends_at && new Date(product.sale_ends_at) <= new Date();
+  return sale > 0 && !ended ? sale : Number(product?.price) || 0;
 };
 
 // Une ligne de panier = un produit + une taille + une couleur.

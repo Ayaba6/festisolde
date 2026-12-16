@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { supabase } from '../../lib/supabaseClient';
 import { useCart, unitPrice } from '../../context/CartContext';
+import { promoActive, promoEndLabel } from '../../lib/promo';
 import { Minus, Plus, ShoppingBag, MessageCircle, Share2, Check, BadgeCheck, Truck, ShieldCheck, ChevronRight, Eye, ImageOff } from 'lucide-react';
 
 import Header from '../Home/components/Header';
@@ -102,7 +103,7 @@ export default function ProductDetails() {
   const sizes = parseOptions(product.sizes);
   const price = unitPrice(product);
   const original = Number(product.price) || 0;
-  const hasPromo = Number(product.sale_price) > 0 && Number(product.sale_price) < original;
+  const hasPromo = promoActive(product);
   const discountPct = hasPromo ? Math.round(((original - price) / original) * 100) : 0;
   const stock = product.stock_quantity;
   const outOfStock = stock !== null && stock !== undefined && stock <= 0;
@@ -214,6 +215,11 @@ export default function ProductDetails() {
                   <span className="rounded-full bg-green-50 px-2.5 py-1 text-sm font-bold text-green-700">
                     Économisez {formatPrice(original - price)}
                   </span>
+                  {product.sale_ends_at && (
+                    <span className="rounded-full bg-orange-50 px-2.5 py-1 text-sm font-bold text-orange-700">
+                      ⏳ {promoEndLabel(product.sale_ends_at)}
+                    </span>
+                  )}
                 </>
               )}
             </div>

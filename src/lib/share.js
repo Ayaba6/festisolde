@@ -12,7 +12,7 @@ export const storeUrl = (store) => (store?.slug ? `${SITE}/${store.slug}` : SITE
 export function productPrices(p) {
   const price = Number(p.price) || 0;
   const sale = Number(p.sale_price) || 0;
-  const promo = sale > 0 && sale < price;
+  const promo = sale > 0 && sale < price && !(p.sale_ends_at && new Date(p.sale_ends_at) <= new Date());
   return { current: promo ? sale : price, old: promo ? price : null, discount: promo ? Math.round(((price - sale) / price) * 100) : 0 };
 }
 

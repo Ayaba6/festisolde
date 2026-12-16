@@ -5,6 +5,7 @@ import imageCompression from 'browser-image-compression';
 import { Modal, Field } from '../../components/vendor/ui';
 import { optionsToText } from '../../lib/productOptions';
 import { removeProductImages } from '../../lib/storage';
+import { PROMO_PRESETS, presetEnd, dateInputValue, fromDateInput, promoEndLabel } from '../../lib/promo';
 
 const CATEGORIES = ['Vêtements', 'Chaussures', 'Accessoires', 'Beauté', 'Électronique', 'Maison', 'Packeo', 'Grossistes', 'Liquidation', 'Autre'];
 const MAX_PHOTOS = 5;
@@ -30,6 +31,7 @@ const blankForm = (category = '') => ({
   category,
   price: '' as any,
   sale_price: '' as any,
+  sale_ends_at: '' as string,
   stock_quantity: 1 as any,
   colors: '',
   sizes: '',
@@ -41,6 +43,7 @@ const formFrom = (p: any) => ({
   category: p.category || '',
   price: p.price ?? '',
   sale_price: p.sale_price ?? '',
+  sale_ends_at: p.sale_ends_at && new Date(p.sale_ends_at) > new Date() ? p.sale_ends_at : '',
   stock_quantity: p.stock_quantity ?? 1,
   colors: optionsToText(p.colors),
   sizes: optionsToText(p.sizes),
@@ -102,6 +105,7 @@ export default function AddProductModal({ storeId, productToEdit, duplicateFrom,
     if (price <= 0) return setError('Indiquez le prix.');
     if (!formData.category) return setError('Choisissez une catégorie.');
     if (salePrice !== null && salePrice >= price) return setError('Le prix promo doit être inférieur au prix normal.');
+    if (salePrice !== null && formData.sale_ends_at && new Date(formData.sale_ends_at) <= new Date()) return setError('La date de fin de promo est déjà passée.');
 
     setProcessing(true);
     try {
@@ -121,7 +125,7 @@ export default function AddProductModal({ storeId, productToEdit, duplicateFrom,
         finalImages.push(await uploadBlob(user.id, blob!));
       }
 
-      const productData = {
+      const productData: any = {
         store_id: storeId,
         name: formData.name.trim(),
         description: formData.description.trim() || null,
@@ -135,6 +139,10 @@ export default function AddProductModal({ storeId, productToEdit, duplicateFrom,
         images: finalImages,
         product_type: productType,
       };
+      // Fin de promo : envoyée seulement si elle sert (la colonne vient de la migration « promos programmées »).
+      if (formData.sale_ends_at || productToEdit?.sale_ends_at) {
+        productData.sale_ends_at = salePrice === null ? null : formData.sale_ends_at || null;
+      }
 
       const { error: dbError } = productToEdit
         ? await supabase.from('products').update(productData).eq('id', productToEdit.id)
@@ -158,7 +166,12 @@ export default function AddProductModal({ storeId, productToEdit, duplicateFrom,
         onClose();
       }
     } catch (err: any) {
-      setError(err?.message || 'Enregistrement impossible.');
+      const msg = String(err?.message || '');
+      setError(
+        msg.includes('sale_ends_at')
+          ? 'La fin de promo programmée n’est pas encore activée. Choisissez « Sans fin » ou réessayez plus tard.'
+          : msg || 'Enregistrement impossible.'
+      );
     } finally {
       setProcessing(false);
     }
@@ -249,6 +262,42 @@ export default function AddProductModal({ storeId, productToEdit, duplicateFrom,
             <input type="number" min={0} inputMode="numeric" className="shop-input" value={formData.sale_price} onChange={set('sale_price')} placeholder="7 500" />
           </Field>
         </div>
+
+        {formData.sale_price !== '' && formData.sale_price !== null && (
+          <div className="rounded-2xl bg-orange-50/60 p-4">
+            <p className="mb-2 text-sm font-semibold text-ink">
+              Fin de la promo{' '}
+              <span className="font-normal text-ink-muted">
+                {formData.sale_ends_at ? `· ${promoEndLabel(formData.sale_ends_at)}, puis retour au prix normal` : '· le prix promo reste jusqu’à ce que vous le retiriez'}
+              </span>
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              {PROMO_PRESETS.map(([kind, label]) => {
+                const value = presetEnd(kind) || '';
+                const active = kind === 'none' ? !formData.sale_ends_at : dateInputValue(formData.sale_ends_at) === dateInputValue(value);
+                return (
+                  <button
+                    key={kind}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setFormData((f) => ({ ...f, sale_ends_at: value }))}
+                    className={`rounded-full px-3.5 py-2 text-sm font-semibold transition ${active ? 'bg-orange-600 text-white' : 'bg-white text-ink-soft ring-1 ring-stone-200 hover:bg-stone-50'}`}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+              <input
+                type="date"
+                aria-label="Date de fin de la promo"
+                className="shop-input w-auto py-2 text-sm"
+                min={dateInputValue(new Date().toISOString())}
+                value={dateInputValue(formData.sale_ends_at)}
+                onChange={(e) => setFormData((f) => ({ ...f, sale_ends_at: fromDateInput(e.target.value) || '' }))}
+              />
+            </div>
+          </div>
+        )}
 
         <div>
           <p className="mb-2 text-sm font-semibold text-ink">Catégorie</p>
