@@ -2,6 +2,7 @@
 import { useMemo, useState } from 'react';
 import { Share2, MessageCircle, Copy, Check, Loader2, ImageOff } from 'lucide-react';
 import { Modal, formatF } from './ui';
+import { markShared } from '../../lib/onboarding';
 import {
   productShareText, catalogueShareText, productPrices, productUrl, storeUrl,
   whatsappShareUrl, facebookShareUrl, shareWithImages, canShareFiles,
@@ -24,6 +25,7 @@ export default function ShareModal({ product, products = [], store, onClose }) {
     () => (catalogue ? products.filter((p) => selected.includes(p.id)) : [product]),
     [catalogue, products, selected, product]
   );
+  const shared = () => markShared(store?.id);
   const generated = catalogue ? catalogueShareText(picked, store) : productShareText(product, store);
   const [custom, setCustom] = useState(null); // texte modifié à la main
   const text = custom ?? generated;
@@ -40,12 +42,14 @@ export default function ShareModal({ product, products = [], store, onClose }) {
   const shareImages = async () => {
     setBusy(true);
     setNotice('');
+    shared();
     const result = await shareWithImages({ text, imageUrls: picked.map(imageOf).filter(Boolean), title: store?.name });
     setBusy(false);
     if (result === 'unsupported') setNotice('Le partage de photos n’est pas possible ici. Utilisez le bouton WhatsApp : la photo apparaîtra dans l’aperçu du lien.');
   };
 
   const copy = async () => {
+    shared();
     try {
       await navigator.clipboard.writeText(text);
       setCopied(true);
@@ -139,12 +143,13 @@ export default function ShareModal({ product, products = [], store, onClose }) {
               href={empty ? undefined : whatsappShareUrl(text)}
               target="_blank"
               rel="noopener noreferrer"
+              onClick={shared}
               aria-disabled={empty}
               className={`shop-btn bg-[#25D366] text-white hover:bg-[#1fb857] ${empty ? 'pointer-events-none opacity-50' : ''}`}
             >
               <MessageCircle size={17} /> WhatsApp
             </a>
-            <a href={facebookShareUrl(linkUrl)} target="_blank" rel="noopener noreferrer" className="shop-btn bg-[#1877F2] text-white hover:bg-[#1465d1]">
+            <a href={facebookShareUrl(linkUrl)} onClick={shared} target="_blank" rel="noopener noreferrer" className="shop-btn bg-[#1877F2] text-white hover:bg-[#1465d1]">
               Facebook
             </a>
             <button type="button" disabled={empty} onClick={copy} className="shop-btn-ghost">

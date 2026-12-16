@@ -53,10 +53,17 @@ export default function DeliverySettings() {
     setTimeout(() => setNotice(null), 3500);
   };
 
+  // Arrivée depuis « Indiquer vos tarifs de livraison » : on descend jusqu'ici.
+  useEffect(() => {
+    if (!loading && window.location.hash === '#livraison') {
+      document.getElementById('livraison')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }, [loading]);
+
   if (loading) return null;
 
   return (
-    <section className="space-y-6 rounded-3xl border border-stone-100 bg-white p-6 shadow-sm md:p-10" aria-labelledby="livraison-titre">
+    <section className="space-y-6 rounded-3xl border border-stone-100 bg-white p-6 shadow-sm md:p-10" id="livraison" aria-labelledby="livraison-titre">
       <div className="flex items-start gap-3">
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-orange-600"><Truck size={20} /></span>
         <div>

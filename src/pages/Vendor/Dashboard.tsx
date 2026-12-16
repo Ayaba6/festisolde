@@ -10,6 +10,8 @@ import PushToggle from '../../components/vendor/PushToggle';
 import FestivalBanner from '../../components/vendor/FestivalBanner';
 import OrderActions from '../../components/vendor/OrderActions';
 import WeeklyReport from '../../components/vendor/WeeklyReport';
+import OnboardingChecklist from '../../components/vendor/OnboardingChecklist';
+import { markShared } from '../../lib/onboarding';
 import { weeklyReport } from '../../lib/weekly';
 import { nextOrderStep } from '../../lib/orders';
 import { VENDOR_CHANNEL_URL } from '../../lib/config';
@@ -27,6 +29,7 @@ export default function Dashboard() {
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [showBoostModal, setShowBoostModal] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [, setSharedTick] = useState(0);
 
   useEffect(() => {
     fetchDashboardData();
@@ -96,6 +99,8 @@ export default function Dashboard() {
   const storeUrl = `${window.location.origin}/${store.slug}`;
 
   const shareStore = async () => {
+    markShared(store.id);
+    setSharedTick((n) => n + 1);
     if (navigator.share) {
       try { await navigator.share({ title: store.name, url: storeUrl }); } catch { /* annulé */ }
       return;
@@ -141,6 +146,15 @@ export default function Dashboard() {
       />
 
       <FestivalBanner storeId={store.id} />
+
+      <OnboardingChecklist
+        store={store}
+        products={products}
+        orders={orders}
+        counterSales={counterSales}
+        onAddProduct={() => setIsAddModalOpen(true)}
+        onShare={shareStore}
+      />
 
       {/* À traiter */}
       {(newOrders.length > 0 || lowStock.length > 0 || !store.whatsapp_number) && (
