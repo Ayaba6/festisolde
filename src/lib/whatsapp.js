@@ -28,6 +28,9 @@ export function buildOrderWhatsappUrl({ order, customer = {}, paidOnline = false
     (customer.location ? `🗺️ *Position GPS :* ${customer.location}\n` : '') +
     `\n--------------------------\n` +
     `🛒 *ARTICLES :*\n\n${productList}\n` +
+    (order.delivery_zone
+      ? `🚚 *Livraison :* ${order.delivery_zone} — ${Number(order.delivery_fee) > 0 ? `${Number(order.delivery_fee).toLocaleString()} CFA` : 'offerte'}\n`
+      : '') +
     `--------------------------\n` +
     (paidOnline
       ? `✅ *PAYÉE EN LIGNE (LigdiCash) : ${total} FCFA*\nRien à encaisser à la livraison.\n\n`

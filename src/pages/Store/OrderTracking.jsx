@@ -142,6 +142,12 @@ export default function OrderTracking() {
             </li>
           ))}
         </ul>
+        {order.delivery_zone && (
+          <div className="flex justify-between gap-4 border-t border-stone-100 px-5 py-3 text-[15px]">
+            <span className="text-ink-muted">Livraison · {order.delivery_zone}</span>
+            <span className="font-semibold">{Number(order.delivery_fee) > 0 ? formatPrice(order.delivery_fee) : 'Offerte'}</span>
+          </div>
+        )}
         <div className="flex items-baseline justify-between border-t border-stone-100 p-5">
           <span className="font-bold">Total</span>
           <span className="text-2xl font-extrabold">{formatPrice(order.total)}</span>

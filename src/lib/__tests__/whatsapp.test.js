@@ -43,3 +43,13 @@ describe('cleanPhone', () => {
     expect(cleanPhone(null)).toBe('');
   });
 });
+
+describe('buildOrderWhatsappUrl et livraison', () => {
+  it('indique la zone et les frais de livraison', () => {
+    const t = decode(buildOrderWhatsappUrl({ order: { ...order, delivery_zone: 'Ouaga centre', delivery_fee: 1000 } }));
+    expect(t).toMatch(/Livraison :\* Ouaga centre — 1.000 CFA/);
+    const free = decode(buildOrderWhatsappUrl({ order: { ...order, delivery_zone: 'Ouaga centre', delivery_fee: 0 } }));
+    expect(free).toContain('Ouaga centre — offerte');
+    expect(decode(buildOrderWhatsappUrl({ order }))).not.toContain('Livraison :');
+  });
+});

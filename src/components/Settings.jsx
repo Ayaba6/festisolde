@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabaseClient';
 import { useNavigate } from 'react-router-dom';
+import DeliverySettings from './vendor/DeliverySettings';
 import { 
   Store, 
   Smartphone, 
@@ -164,6 +165,8 @@ export default function Settings() {
             {updating ? "ENREGISTREMENT..." : "SAUVEGARDER LES RÉGLAGES"}
           </button>
         </div>
+
+        <DeliverySettings />
       </div>
 
     </div>

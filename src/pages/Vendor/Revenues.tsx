@@ -361,6 +361,13 @@ function OrderModal({ order, store, onStatus, onClose }: any) {
           ))}
         </ul>
 
+        {order.delivery_zone && (
+          <div className="flex justify-between gap-4 text-[15px]">
+            <span className="text-ink-muted">Livraison · {order.delivery_zone}</span>
+            <span className="font-semibold">{Number(order.delivery_fee) > 0 ? formatF(order.delivery_fee) : 'Offerte'}</span>
+          </div>
+        )}
+
         <div className="flex items-baseline justify-between border-t border-stone-100 pt-4">
           <span className="font-bold">Total</span>
           <span className="text-2xl font-extrabold">{formatF(order.total_amount)}</span>

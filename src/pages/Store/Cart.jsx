@@ -3,10 +3,11 @@ import { Trash2, ShoppingBag, ArrowRight, Plus, Minus, MessageCircle, MapPin, Cr
 import { useNavigate, Link } from 'react-router-dom';
 import Header from '../Home/components/Header';
 import { getProductImages, formatPrice } from './ProductCard';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { supabase } from '../../lib/supabaseClient';
 import { buildOrderWhatsappUrl, cleanPhone } from '../../lib/whatsapp';
 import { ONLINE_PAYMENT } from '../../lib/config';
+import { cleanZones, deliveryFee, missingForFree } from '../../lib/delivery';
 
 export default function Cart() {
   const { cart, removeFromCart, getCartTotal, addToCart, clearCart } = useCart();
@@ -22,6 +23,23 @@ export default function Cart() {
     phone: '',
     city: ''
   });
+
+  // Livraison par zone (réglée par le vendeur). Sans zone : « à convenir ».
+  const cartStoreId = cart[0]?.store_id;
+  const [delivery, setDelivery] = useState({ zones: [], freeFrom: null });
+  const [zone, setZone] = useState('');
+  useEffect(() => {
+    if (!cartStoreId) return;
+    let alive = true;
+    supabase.from('stores').select('delivery_zones, delivery_free_from').eq('id', cartStoreId).maybeSingle()
+      .then(({ data, error }) => {
+        if (!alive || error || !data) return;
+        const zones = cleanZones(data.delivery_zones);
+        setDelivery({ zones, freeFrom: data.delivery_free_from });
+        if (zones.length === 1) setZone(zones[0].name);
+      });
+    return () => { alive = false; };
+  }, [cartStoreId]);
 
   // Fonction pour récupérer la position GPS
   const handleGetLocation = () => {
@@ -46,6 +64,10 @@ export default function Cart() {
   const handleConfirmOrder = async () => {
     if (!customerInfo.name || !customerInfo.phone) {
       alert("⚠️ Veuillez remplir votre nom et votre numéro de téléphone.");
+      return;
+    }
+    if (delivery.zones.length && !zone) {
+      alert("⚠️ Choisissez votre zone de livraison.");
       return;
     }
 
@@ -76,6 +98,7 @@ export default function Cart() {
           size: item.selectedSize || null,
           color: item.selectedColor || null,
         })),
+        ...(delivery.zones.length ? { p_delivery_zone: zone } : {}),
       });
 
       if (orderError) throw new Error(orderError.message);
@@ -123,7 +146,10 @@ export default function Cart() {
     }
   };
 
-  const total = getCartTotal();
+  const subtotal = getCartTotal();
+  const fee = delivery.zones.length ? deliveryFee(delivery.zones, delivery.freeFrom, subtotal, zone) : null;
+  const total = subtotal + (fee || 0);
+  const missing = delivery.zones.length ? missingForFree(delivery.freeFrom, subtotal) : null;
   const itemCount = cart.reduce((acc, i) => acc + i.quantity, 0);
   const storeName = cart[0]?.stores?.name;
 
@@ -239,6 +265,24 @@ export default function Cart() {
                       <span className="mb-1.5 block text-sm font-semibold">Ville et quartier <span className="font-normal text-ink-muted">(facultatif)</span></span>
                       <input autoComplete="address-level2" placeholder="Ouagadougou, Ouaga 2000" className="shop-input" value={customerInfo.city} onChange={(e) => setCustomerInfo({ ...customerInfo, city: e.target.value })} />
                     </label>
+                    {delivery.zones.length > 0 && (
+                      <fieldset className="sm:col-span-2">
+                        <legend className="mb-2 text-sm font-semibold">Zone de livraison</legend>
+                        <div className="grid gap-2 sm:grid-cols-2">
+                          {delivery.zones.map((z) => {
+                            const zFee = deliveryFee(delivery.zones, delivery.freeFrom, subtotal, z.name);
+                            const on = zone === z.name;
+                            return (
+                              <label key={z.name} className={`flex cursor-pointer items-center justify-between gap-3 rounded-xl border-2 px-4 py-3 text-sm transition ${on ? 'border-orange-600 bg-orange-50/50' : 'border-stone-100 hover:border-stone-200'}`}>
+                                <input type="radio" name="zone" value={z.name} checked={on} onChange={() => setZone(z.name)} className="sr-only" />
+                                <span className="font-semibold">{z.name}</span>
+                                <span className={zFee === 0 ? 'font-bold text-green-700' : 'font-bold'}>{zFee === 0 ? (z.fee === 0 ? 'Gratuit' : 'Offerte') : formatPrice(zFee)}</span>
+                              </label>
+                            );
+                          })}
+                        </div>
+                      </fieldset>
+                    )}
                     <button
                       type="button"
                       onClick={handleGetLocation}
@@ -286,12 +330,27 @@ export default function Cart() {
               <dl className="mt-5 space-y-3 text-[15px]">
                 <div className="flex justify-between">
                   <dt className="text-ink-muted">Articles ({itemCount})</dt>
-                  <dd className="font-semibold">{formatPrice(total)}</dd>
+                  <dd className="font-semibold">{formatPrice(subtotal)}</dd>
                 </div>
                 <div className="flex justify-between gap-4">
-                  <dt className="text-ink-muted">Livraison</dt>
-                  <dd className="text-right text-sm text-ink-muted">À convenir avec le vendeur</dd>
+                  <dt className="text-ink-muted">Livraison{zone && delivery.zones.length ? <span className="block text-xs">{zone}</span> : null}</dt>
+                  <dd className="text-right text-sm">
+                    {!delivery.zones.length ? (
+                      <span className="text-ink-muted">À convenir avec le vendeur</span>
+                    ) : fee === null ? (
+                      <span className="text-ink-muted">Choisissez votre zone</span>
+                    ) : fee === 0 ? (
+                      <span className="font-bold text-green-700">Offerte</span>
+                    ) : (
+                      <span className="font-semibold">{formatPrice(fee)}</span>
+                    )}
+                  </dd>
                 </div>
+                {missing > 0 && (
+                  <p className="rounded-xl bg-green-50 px-3 py-2 text-sm font-semibold text-green-800">
+                    Plus que {formatPrice(missing)} d’achat pour la livraison offerte !
+                  </p>
+                )}
                 <div className="flex items-baseline justify-between border-t border-stone-100 pt-4">
                   <dt className="font-bold">Total</dt>
                   <dd className="text-2xl font-extrabold">{formatPrice(total)}</dd>
