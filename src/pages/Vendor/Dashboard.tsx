@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import RequestBoost from './RequestBoost';
 import AddProductModal from './AddProductModal';
 import {
-  Plus, ShoppingBag, Users, Wallet, Eye, Zap, ChevronRight, Package, Share2, Check, AlertTriangle, BellRing,
+  Plus, ShoppingBag, Users, Wallet, Eye, Zap, ChevronRight, Package, Share2, Check, AlertTriangle, BellRing, Calculator,
 } from 'lucide-react';
 import PushToggle from '../../components/vendor/PushToggle';
 import FestivalBanner from '../../components/vendor/FestivalBanner';
@@ -117,6 +117,9 @@ export default function Dashboard() {
         subtitle="Voici l’activité de votre boutique."
         actions={
           <>
+            <Link to="/caisse" className="shop-btn-ghost">
+              <Calculator size={18} /> Vente au comptoir
+            </Link>
             <button onClick={() => setShowBoostModal(true)} className="shop-btn-ghost">
               <Zap size={18} className="text-orange-600" /> Booster
             </button>

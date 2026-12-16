@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { supabase } from '../../lib/supabaseClient';
 import { Link } from 'react-router-dom';
-import { Wallet, TrendingUp, Users, Download, Search, ShoppingBag, Clock, FileText, Info, Loader2, MapPin, Receipt } from 'lucide-react';
+import { Wallet, TrendingUp, Users, Download, Search, ShoppingBag, Clock, FileText, Info, Loader2, MapPin, Receipt, Calculator } from 'lucide-react';
 import { PageHeader, StatCard, Card, StatusBadge, EmptyState, PageLoader, Modal, Field, formatF } from '../../components/vendor/ui';
 import { lineUnitPrice, orderReference, ordersToCsv, downloadCsv, nextOrderStep } from '../../lib/orders';
 import OrderActions from '../../components/vendor/OrderActions';
@@ -25,6 +25,7 @@ export default function Revenues() {
   const [balance, setBalance] = useState(0);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [store, setStore] = useState<any>(null);
+  const [counter, setCounter] = useState<{ total: number; count: number } | null>(null);
   const [showWithdraw, setShowWithdraw] = useState(false);
   const [showExport, setShowExport] = useState(false);
   const [notice, setNotice] = useState<{ type: 'ok' | 'error'; text: string } | null>(null);
@@ -53,6 +54,14 @@ export default function Revenues() {
         ]);
         setBalance(Number(wallet?.balance) || 0);
         setSales(salesData || []);
+        // Ventes au comptoir (caisse) des 30 derniers jours — ignorées si la caisse n'est pas activée.
+        const since = new Date(Date.now() - 30 * 86400000).toISOString();
+        const { data: counterSales, error: counterError } = await supabase
+          .from('store_sales').select('total_amount, status').eq('store_id', store.id).gte('created_at', since);
+        if (!counterError) {
+          const valid = (counterSales || []).filter((x: any) => x.status !== 'annule');
+          setCounter({ total: valid.reduce((n: number, x: any) => n + (Number(x.total_amount) || 0), 0), count: valid.length });
+        }
       }
     }
     setLoading(false);
@@ -139,11 +148,21 @@ export default function Revenues() {
       </div>
 
       <div className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-4">
-        <StatCard label="Chiffre d’affaires" value={formatF(stats.total)} hint="Hors annulées" icon={TrendingUp} tone="green" />
+        <StatCard label="Chiffre d’affaires" value={formatF(stats.total)} hint="En ligne, hors annulées" icon={TrendingUp} tone="green" />
         <StatCard label="Commandes" value={stats.count} icon={ShoppingBag} tone="orange" />
         <StatCard label="Panier moyen" value={formatF(stats.average)} icon={Receipt} />
         <StatCard label="Clients" value={stats.customers} icon={Users} tone="blue" />
       </div>
+
+      {counter && (
+        <Link to="/caisse" className="mt-3 flex items-center gap-3 rounded-2xl bg-white p-4 ring-1 ring-stone-100 transition hover:ring-orange-300">
+          <Calculator size={20} className="shrink-0 text-orange-600" />
+          <span className="flex-1 text-[15px]">
+            <strong>Ventes au comptoir (30 j) :</strong> {formatF(counter.total)} · {counter.count} vente{counter.count > 1 ? 's' : ''}
+          </span>
+          <span className="text-sm font-bold text-orange-600">Caisse →</span>
+        </Link>
+      )}
 
       {/* Commandes */}
       <div className="mt-10 mb-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
