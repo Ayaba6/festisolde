@@ -8,6 +8,8 @@ import { supabase } from '../../lib/supabaseClient';
 import { buildOrderWhatsappUrl, cleanPhone } from '../../lib/whatsapp';
 import { ONLINE_PAYMENT } from '../../lib/config';
 import { cleanZones, deliveryFee, missingForFree } from '../../lib/delivery';
+import { normalizeCode, computeDiscount } from '../../lib/promoCodes';
+import { Ticket, X } from 'lucide-react';
 
 export default function Cart() {
   const { cart, removeFromCart, getCartTotal, addToCart, clearCart } = useCart();
@@ -40,6 +42,25 @@ export default function Cart() {
       });
     return () => { alive = false; };
   }, [cartStoreId]);
+
+  // Code promo du vendeur (vérifié par le serveur, puis recalculé à la commande).
+  const [promoInput, setPromoInput] = useState('');
+  const [promo, setPromo] = useState(null); // { code, kind, value, min_amount }
+  const [promoError, setPromoError] = useState('');
+  const [promoBusy, setPromoBusy] = useState(false);
+  const applyPromo = async (e) => {
+    e?.preventDefault();
+    const code = normalizeCode(promoInput);
+    if (!code) return;
+    setPromoBusy(true);
+    setPromoError('');
+    const { data, error } = await supabase.rpc('check_promo_code', { p_store_id: cartStoreId, p_code: code, p_subtotal: getCartTotal() });
+    setPromoBusy(false);
+    if (error) return setPromoError('Les codes promo ne sont pas disponibles pour le moment.');
+    if (!data?.ok) return setPromoError(data?.error || 'Code promo invalide.');
+    setPromo(data);
+    setPromoInput('');
+  };
 
   // Fonction pour récupérer la position GPS
   const handleGetLocation = () => {
@@ -99,6 +120,7 @@ export default function Cart() {
           color: item.selectedColor || null,
         })),
         ...(delivery.zones.length ? { p_delivery_zone: zone } : {}),
+        ...(promo ? { p_promo_code: promo.code } : {}),
       });
 
       if (orderError) throw new Error(orderError.message);
@@ -148,7 +170,9 @@ export default function Cart() {
 
   const subtotal = getCartTotal();
   const fee = delivery.zones.length ? deliveryFee(delivery.zones, delivery.freeFrom, subtotal, zone) : null;
-  const total = subtotal + (fee || 0);
+  const promoTooLow = promo?.min_amount && subtotal < Number(promo.min_amount);
+  const discount = promo && !promoTooLow ? computeDiscount(promo, subtotal) : 0;
+  const total = subtotal - discount + (fee || 0);
   const missing = delivery.zones.length ? missingForFree(delivery.freeFrom, subtotal) : null;
   const itemCount = cart.reduce((acc, i) => acc + i.quantity, 0);
   const storeName = cart[0]?.stores?.name;
@@ -346,6 +370,39 @@ export default function Cart() {
                     )}
                   </dd>
                 </div>
+                {promo ? (
+                  <div className="flex justify-between gap-4">
+                    <dt className="flex items-center gap-1.5 text-ink-muted">
+                      <Ticket size={15} className="text-green-700" />
+                      <span className="font-mono font-bold text-green-700">{promo.code}</span>
+                      <button type="button" onClick={() => setPromo(null)} className="rounded-full p-0.5 hover:bg-stone-100" aria-label={`Retirer le code ${promo.code}`}><X size={14} /></button>
+                    </dt>
+                    <dd className="font-semibold text-green-700">
+                      {promoTooLow ? <span className="text-xs text-amber-700">dès {formatPrice(promo.min_amount)}</span> : `-${formatPrice(discount)}`}
+                    </dd>
+                  </div>
+                ) : (
+                  <div>
+                  <dt className="sr-only">Code promo</dt>
+                  <dd>
+                  <form onSubmit={applyPromo} className="pt-1">
+                    <div className="flex gap-2">
+                      <input
+                        value={promoInput}
+                        onChange={(e) => { setPromoInput(normalizeCode(e.target.value)); setPromoError(''); }}
+                        placeholder="Code promo"
+                        aria-label="Code promo"
+                        className="shop-input min-w-0 flex-1 py-2.5 font-mono uppercase"
+                      />
+                      <button type="submit" disabled={!promoInput || promoBusy} className="shop-btn-ghost shrink-0 px-4 py-2.5 text-sm">
+                        {promoBusy ? <Loader2 size={16} className="animate-spin" /> : 'Appliquer'}
+                      </button>
+                    </div>
+                    {promoError && <p className="mt-1.5 text-sm text-red-600" role="alert">{promoError}</p>}
+                  </form>
+                  </dd>
+                  </div>
+                )}
                 {missing > 0 && (
                   <p className="rounded-xl bg-green-50 px-3 py-2 text-sm font-semibold text-green-800">
                     Plus que {formatPrice(missing)} d’achat pour la livraison offerte !

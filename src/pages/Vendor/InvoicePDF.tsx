@@ -53,6 +53,14 @@ export const InvoicePDF = ({ order }) => (
         </View>
       ))}
 
+      {Number(order.discount_amount) > 0 ? (
+        <View style={styles.tableRow}>
+          <Text style={styles.colName}>Code promo {order.promo_code || ''}</Text>
+          <Text style={styles.colQty}> </Text>
+          <Text style={styles.colPrice}>-{Number(order.discount_amount).toLocaleString('fr-FR')} CFA</Text>
+        </View>
+      ) : null}
+
       {order.delivery_zone ? (
         <View style={styles.tableRow}>
           <Text style={styles.colName}>Livraison ({order.delivery_zone})</Text>

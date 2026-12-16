@@ -145,6 +145,12 @@ export default function OrderTracking() {
             </li>
           ))}
         </ul>
+        {Number(order.discount_amount) > 0 && (
+          <div className="flex justify-between gap-4 border-t border-stone-100 px-5 py-3 text-[15px]">
+            <span className="text-ink-muted">Code promo {order.promo_code}</span>
+            <span className="font-semibold text-green-700">-{formatPrice(order.discount_amount)}</span>
+          </div>
+        )}
         {order.delivery_zone && (
           <div className="flex justify-between gap-4 border-t border-stone-100 px-5 py-3 text-[15px]">
             <span className="text-ink-muted">Livraison · {order.delivery_zone}</span>

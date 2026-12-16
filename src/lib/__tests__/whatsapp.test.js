@@ -53,3 +53,11 @@ describe('buildOrderWhatsappUrl et livraison', () => {
     expect(decode(buildOrderWhatsappUrl({ order }))).not.toContain('Livraison :');
   });
 });
+
+describe('buildOrderWhatsappUrl et code promo', () => {
+  it('indique la réduction du code promo', () => {
+    const t = decode(buildOrderWhatsappUrl({ order: { ...order, discount: 1500, promo_code: 'FETES10' } }));
+    expect(t).toMatch(/Code promo FETES10 :\* -1.500 CFA/);
+    expect(decode(buildOrderWhatsappUrl({ order }))).not.toContain('Code promo');
+  });
+});

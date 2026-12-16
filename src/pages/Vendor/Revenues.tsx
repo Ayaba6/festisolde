@@ -361,6 +361,12 @@ function OrderModal({ order, store, onStatus, onClose }: any) {
           ))}
         </ul>
 
+        {Number(order.discount_amount) > 0 && (
+          <div className="flex justify-between gap-4 text-[15px]">
+            <span className="text-ink-muted">Code promo {order.promo_code}</span>
+            <span className="font-semibold text-green-700">-{formatF(order.discount_amount)}</span>
+          </div>
+        )}
         {order.delivery_zone && (
           <div className="flex justify-between gap-4 text-[15px]">
             <span className="text-ink-muted">Livraison · {order.delivery_zone}</span>

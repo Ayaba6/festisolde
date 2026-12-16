@@ -35,11 +35,13 @@ const FestivalStand = lazy(() => import('./pages/Vendor/FestivalStand'));
 const Studio = lazy(() => import('./pages/Vendor/Studio'));
 const Caisse = lazy(() => import('./pages/Vendor/Caisse'));
 const Clients = lazy(() => import('./pages/Vendor/Clients'));
+const PromoCodes = lazy(() => import('./pages/Vendor/PromoCodes'));
 import ShopLayout from './components/ShopLayout';
 
 import {
   LayoutDashboard, Package, LogOut, ExternalLink, Wallet,
   Palette, Settings as SettingsIcon, Menu, X, Zap, BarChart3, Loader2, PartyPopper, Clapperboard, Calculator, BookUser,
+  Ticket,
 } from 'lucide-react';
 
 const getSubdomain = () => window.location.hostname.split('.')[0];
@@ -55,6 +57,7 @@ const VENDOR_NAV = [
 const VENDOR_SECONDARY = [
   { to: '/caisse', icon: Calculator, label: 'Caisse (comptoir)' },
   { to: '/revenus/clients', icon: BookUser, label: 'Mes clients' },
+  { to: '/products-manage/codes-promo', icon: Ticket, label: 'Codes promo' },
   { to: '/studio', icon: Clapperboard, label: 'Studio pub' },
   { to: '/festival/mon-stand', icon: PartyPopper, label: 'Mon stand festival' },
   { to: '/ma-boutique', icon: Palette, label: 'Ma vitrine' },
@@ -219,6 +222,7 @@ export default function App() {
             <Route path="/studio" element={user ? <Studio /> : <Navigate to="/auth" />} />
             <Route path="/caisse" element={user ? <Caisse /> : <Navigate to="/auth" />} />
             <Route path="/revenus/clients" element={user ? <Clients /> : <Navigate to="/auth" />} />
+            <Route path="/products-manage/codes-promo" element={user ? <PromoCodes /> : <Navigate to="/auth" />} />
             <Route path="/revenus" element={user ? <Revenues /> : <Navigate to="/auth" />} />
             <Route path="/withdrawal-history" element={user ? <WithdrawalHistory /> : <Navigate to="/auth" />} />
             <Route path="/ma-boutique" element={user ? <StoreSettings /> : <Navigate to="/auth" />} />
