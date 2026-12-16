@@ -1,9 +1,11 @@
 // Studio pub : validation des demandes (après réception du dépôt Mobile Money) et chiffres.
-import { useCallback, useEffect, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Clapperboard, Check, X, Loader2, Crown, Video, Wallet } from 'lucide-react';
+import { Clapperboard, Check, X, Loader2, Crown, Video, Wallet, ChevronRight } from 'lucide-react';
 import { supabase } from '../../lib/supabaseClient';
 import { PageHeader, Card, EmptyState, PageLoader, StatusBadge, StatCard, formatF } from '../../components/vendor/ui';
+
+const StudioVideosModal = lazy(() => import('../../components/studio/StudioVideosModal'));
 
 const TABS = [['en_attente', 'À valider'], ['valide', 'Validées'], ['rejete', 'Refusées']];
 
@@ -16,6 +18,7 @@ export default function AdminStudio() {
   const [stats, setStats] = useState(null);
   const [tab, setTab] = useState('en_attente');
   const [busy, setBusy] = useState(null);
+  const [showVideos, setShowVideos] = useState(false);
 
   const load = useCallback(async () => {
     const [{ data }, { data: s }] = await Promise.all([
@@ -70,7 +73,9 @@ export default function AdminStudio() {
           <StatCard label="Ce mois-ci" value={formatF(stats.revenue_month)} icon={Wallet} tone="green" />
           <StatCard label="Total encaissé" value={formatF(stats.revenue_total)} icon={Wallet} />
           <StatCard label="Abonnés Pro actifs" value={stats.pro_active} icon={Crown} tone="orange" />
-          <StatCard label="Vidéos créées" value={stats.videos_made} icon={Video} tone="blue" />
+          <button type="button" onClick={() => setShowVideos(true)} className="group rounded-3xl text-left transition hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-orange-500">
+            <StatCard label="Vidéos créées" value={stats.videos_made} icon={Video} tone="blue" hint={<span className="inline-flex items-center gap-0.5 font-semibold text-sky-700 group-hover:underline">Voir le détail <ChevronRight size={14} /></span>} />
+          </button>
         </div>
       )}
 
@@ -129,6 +134,12 @@ export default function AdminStudio() {
             </Card>
           ))}
         </div>
+      )}
+
+      {showVideos && (
+        <Suspense fallback={null}>
+          <StudioVideosModal onClose={() => setShowVideos(false)} />
+        </Suspense>
       )}
     </div>
   );

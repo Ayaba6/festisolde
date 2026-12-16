@@ -173,7 +173,7 @@ export default function StudioEditor({ products, storeName, status, onUseVideo, 
     try {
       await loadFonts();
       // Le serveur décide : sans filigrane seulement si Pro actif ou crédit disponible
-      const { clean: allowed } = await onUseVideo(clean);
+      const { clean: allowed } = await onUseVideo(clean, settings.template, settings.format);
       const track = await getTrack(settings.music, customMusic?.buffer);
       const L = live.current;
       const canvas = canvasRef.current;

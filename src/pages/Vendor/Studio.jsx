@@ -44,8 +44,10 @@ export default function Studio() {
     return () => window.removeEventListener('focus', onFocus);
   }, [refreshStatus]);
 
-  const consumeVideo = async (clean) => {
-    const { data, error: e } = await supabase.rpc('studio_use_video', { p_clean: clean });
+  const consumeVideo = async (clean, template, format) => {
+    let { data, error: e } = await supabase.rpc('studio_use_video', { p_clean: clean, p_template: template, p_format: format });
+    // Base pas encore mise à jour (migration studio_videos non exécutée) : ancienne version de la fonction
+    if (e?.code === 'PGRST202') ({ data, error: e } = await supabase.rpc('studio_use_video', { p_clean: clean }));
     if (e) throw new Error('Connexion impossible : vérifiez votre internet et réessayez.');
     setStatus((s) => ({ ...s, credits: data.credits, pro: data.pro }));
     return data;
