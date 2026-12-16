@@ -65,6 +65,34 @@ export function CartProvider({ children }) {
     return true;
   };
 
+  /**
+   * Ajoute plusieurs lignes d'un coup ([{ product, quantity }]) — pour « Commander à nouveau ».
+   * Même règle : une seule boutique par panier (une seule confirmation).
+   */
+  const addLinesToCart = (lines) => {
+    if (!lines.length) return false;
+    const storeId = lines[0].product.store_id;
+    const otherStore = cart.length > 0 && cart[0].store_id && storeId && cart[0].store_id !== storeId;
+    if (otherStore) {
+      const ok = window.confirm(
+        "Votre panier contient des articles d'une autre boutique.\nUne commande ne peut concerner qu'une seule boutique : vider le panier et ajouter ces articles ?"
+      );
+      if (!ok) return false;
+    }
+    setCart((prev) => {
+      let next = otherStore ? [] : [...prev];
+      for (const { product, quantity } of lines) {
+        const key = lineKey(product);
+        const existing = next.find((item) => item.cartKey === key);
+        next = existing
+          ? next.map((item) => (item.cartKey === key ? { ...item, quantity: item.quantity + quantity } : item))
+          : [...next, { ...product, cartKey: key, quantity }];
+      }
+      return next;
+    });
+    return true;
+  };
+
   const removeFromCart = (cartKey) => {
     setCart((prev) => prev.filter((item) => item.cartKey !== cartKey));
   };
@@ -74,7 +102,7 @@ export function CartProvider({ children }) {
   const getCartTotal = () => cart.reduce((total, item) => total + unitPrice(item) * item.quantity, 0);
 
   return (
-    <CartContext.Provider value={{ cart, addToCart, removeFromCart, clearCart, getCartTotal }}>
+    <CartContext.Provider value={{ cart, addToCart, addLinesToCart, removeFromCart, clearCart, getCartTotal }}>
       {children}
     </CartContext.Provider>
   );

@@ -4,6 +4,7 @@ import { Check, Clock, Truck, PackageCheck, XCircle, MessageCircle, Copy, Loader
 import { supabase } from '../../lib/supabaseClient';
 import { formatPrice } from './ProductCard';
 import ReviewForm from '../../components/reviews/ReviewForm';
+import ReorderButton from '../../components/ReorderButton';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -162,6 +163,8 @@ export default function OrderTracking() {
           <span className="text-2xl font-extrabold">{formatPrice(order.total)}</span>
         </div>
       </div>
+
+      {(order.status === 'livré' || cancelled) && <ReorderButton order={order} />}
 
       <div className="mt-6 flex flex-col gap-3 sm:flex-row">
         {contactUrl && (
