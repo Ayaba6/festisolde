@@ -52,6 +52,9 @@ export default function TemplatePicker({ value, onChange, items, settings, isLoc
           <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent px-2 pb-2 pt-6 text-left text-xs font-bold text-white">
             {tpl.name}
           </span>
+          {tpl.isNew && (
+            <span className="absolute left-1.5 top-1.5 rounded-full bg-orange-600 px-2 py-0.5 text-[10px] font-bold text-white">Nouveau</span>
+          )}
           {isLocked(tpl) ? (
             <span className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-ink/80 text-amber-300" aria-label="Modèle Pro"><Lock size={13} /></span>
           ) : showFree && tpl.free && (

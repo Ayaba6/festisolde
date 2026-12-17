@@ -6,6 +6,7 @@
 // Le canvas fait toujours 1080 px de large ; H vaut 1920, 1350 ou 1080 selon le format.
 
 import { U } from './utils';
+import { MOTION_TEMPLATES } from './motion';
 
 export const TEMPLATES = (function () {
   // ---------- helpers communs ----------
@@ -965,5 +966,6 @@ export const TEMPLATES = (function () {
     },
   });
 
-  return T;
+  // Le modèle offert d'abord, puis les modèles motion design, puis les autres.
+  return [T[0], ...MOTION_TEMPLATES, ...T.slice(1)];
 })();
