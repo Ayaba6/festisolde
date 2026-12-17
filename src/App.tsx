@@ -73,6 +73,8 @@ export default function App() {
   const [store, setStore] = useState<{ name: string; slug: string; logo_url?: string } | null>(null);
   const [loading, setLoading] = useState(true);
   const [stockOn, setStockOn] = useState(false);
+  // Compte administrateur : pas de boutique, uniquement le tableau de bord admin (null = vérification en cours)
+  const [isAdmin, setIsAdmin] = useState<boolean | null>(null);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
   const location = useLocation();
@@ -92,29 +94,48 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (!user) { setStore(null); return; }
-    supabase.from('stores').select('name, slug, logo_url').eq('owner_id', user.id).maybeSingle()
-      .then(({ data }) => setStore(data));
+    if (!user) { setIsAdmin(null); return; }
+    let alive = true;
+    supabase.rpc('is_admin').then(({ data }) => { if (alive) setIsAdmin(!!data); });
+    return () => { alive = false; };
   }, [user]);
 
   useEffect(() => {
-    if (!user) { setStockOn(false); return; }
+    if (!user || isAdmin !== false) { setStore(null); return; }
+    supabase.from('stores').select('name, slug, logo_url').eq('owner_id', user.id).maybeSingle()
+      .then(({ data }) => setStore(data));
+  }, [user, isAdmin]);
+
+  useEffect(() => {
+    if (!user || isAdmin !== false) { setStockOn(false); return; }
     supabase.rpc('stock_status').then(({ data, error }) => setStockOn(!error && !!data?.enabled));
     const onChange = (e: Event) => setStockOn(!!(e as CustomEvent).detail?.enabled);
     window.addEventListener('fs-stock-changed', onChange);
     return () => window.removeEventListener('fs-stock-changed', onChange);
-  }, [user]);
+  }, [user, isAdmin]);
   const secondaryNav = stockOn ? [VENDOR_SECONDARY[0], STOCK_LINK, ...VENDOR_SECONDARY.slice(1)] : VENDOR_SECONDARY;
 
   useEffect(() => { setIsMobileMenuOpen(false); }, [location.pathname]);
 
-  const showVendorUI = !!user && VENDOR_PATHS.includes(location.pathname);
+  const showVendorUI = !!user && isAdmin === false && VENDOR_PATHS.includes(location.pathname);
 
   if (loading) return (
     <div className="flex h-screen items-center justify-center bg-white">
       <Loader2 className="animate-spin text-orange-600" size={32} />
     </div>
   );
+
+  const pageLoader = <div className="flex min-h-[60vh] items-center justify-center"><Loader2 className="animate-spin text-orange-600" size={28} /></div>;
+  // Après connexion : l'admin va sur son tableau de bord, le vendeur sur le sien
+  const homeFor = isAdmin ? '/admin' : '/dashboard';
+  const signedInHome = user && isAdmin === null ? pageLoader : <Navigate to={homeFor} replace />;
+  // Pages de l'espace vendeur : interdites au compte administrateur
+  const vendor = (el: JSX.Element) => {
+    if (!user) return <Navigate to="/auth" />;
+    if (isAdmin === null) return pageLoader;
+    if (isAdmin) return <Navigate to="/admin" replace />;
+    return el;
+  };
 
   const handleSignOut = async () => {
     await supabase.auth.signOut();
@@ -210,13 +231,13 @@ export default function App() {
         <main className={`flex-1 ${showVendorUI ? 'mx-auto w-full max-w-6xl px-4 pb-28 pt-6 sm:px-6 lg:px-10 lg:pb-12 lg:pt-10' : ''}`}>
           <Suspense fallback={<div className="flex min-h-[60vh] items-center justify-center"><Loader2 className="animate-spin text-orange-600" size={28} /></div>}>
           <Routes>
-            <Route path="/" element={isVendorSubdomain ? (user ? <Navigate to="/dashboard" replace /> : <Navigate to="/auth" replace />) : <Home />} />
+            <Route path="/" element={isVendorSubdomain ? (user ? signedInHome : <Navigate to="/auth" replace />) : <Home />} />
             <Route path="/products" element={<Shop />} />
             <Route path="/grossistes" element={<Grossistes />} />
             <Route path="/liquidation" element={<Liquidation />} />
             <Route path="/aide" element={<Aide />} />
             <Route path="/festival" element={<Festival />} />
-            <Route path="/festival/mon-stand" element={user ? <FestivalStand /> : <Navigate to="/auth" />} />
+            <Route path="/festival/mon-stand" element={vendor(<FestivalStand />)} />
             <Route path="/produit/:productId" element={<ProductDetails />} />
             <Route path="/panier" element={<Cart />} />
             <Route path="/confirmation" element={<ShopLayout><OrderSuccess /></ShopLayout>} />
@@ -226,21 +247,21 @@ export default function App() {
             <Route path="/contact" element={<ShopLayout><Contact /></ShopLayout>} />
             <Route path="/privacy" element={<ShopLayout><Privacy /></ShopLayout>} />
             <Route path="/cgu" element={<ShopLayout><Terms /></ShopLayout>} />
-            <Route path="/auth" element={!user ? <Auth /> : <Navigate to="/dashboard" replace />} />
-            <Route path="/register" element={!user ? <Register /> : <Navigate to="/dashboard" replace />} />
-            <Route path="/dashboard" element={user ? <Dashboard /> : <Navigate to="/auth" />} />
-            <Route path="/products-manage" element={user ? <ManageProducts /> : <Navigate to="/auth" />} />
-            <Route path="/analytics" element={user ? <Analytics /> : <Navigate to="/auth" />} />
-            <Route path="/marketing" element={user ? <RequestBoost /> : <Navigate to="/auth" />} />
-            <Route path="/studio" element={user ? <Studio /> : <Navigate to="/auth" />} />
-            <Route path="/caisse" element={user ? <Caisse /> : <Navigate to="/auth" />} />
-            <Route path="/revenus/clients" element={user ? <Clients /> : <Navigate to="/auth" />} />
-            <Route path="/products-manage/codes-promo" element={user ? <PromoCodes /> : <Navigate to="/auth" />} />
-            <Route path="/products-manage/stock" element={user ? <StockPro /> : <Navigate to="/auth" />} />
-            <Route path="/revenus" element={user ? <Revenues /> : <Navigate to="/auth" />} />
-            <Route path="/withdrawal-history" element={user ? <WithdrawalHistory /> : <Navigate to="/auth" />} />
-            <Route path="/ma-boutique" element={user ? <StoreSettings /> : <Navigate to="/auth" />} />
-            <Route path="/settings" element={user ? <Settings /> : <Navigate to="/auth" />} />
+            <Route path="/auth" element={!user ? <Auth /> : signedInHome} />
+            <Route path="/register" element={!user ? <Register /> : signedInHome} />
+            <Route path="/dashboard" element={vendor(<Dashboard />)} />
+            <Route path="/products-manage" element={vendor(<ManageProducts />)} />
+            <Route path="/analytics" element={vendor(<Analytics />)} />
+            <Route path="/marketing" element={vendor(<RequestBoost />)} />
+            <Route path="/studio" element={vendor(<Studio />)} />
+            <Route path="/caisse" element={vendor(<Caisse />)} />
+            <Route path="/revenus/clients" element={vendor(<Clients />)} />
+            <Route path="/products-manage/codes-promo" element={vendor(<PromoCodes />)} />
+            <Route path="/products-manage/stock" element={vendor(<StockPro />)} />
+            <Route path="/revenus" element={vendor(<Revenues />)} />
+            <Route path="/withdrawal-history" element={vendor(<WithdrawalHistory />)} />
+            <Route path="/ma-boutique" element={vendor(<StoreSettings />)} />
+            <Route path="/settings" element={vendor(<Settings />)} />
             <Route path="/admin/*" element={user ? <AdminDashboard /> : <Navigate to="/auth" />} />
             <Route path="/:storeSlug" element={<PublicStore />} />
             <Route path="*" element={<Navigate to="/" replace />} />
