@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Routes, Route, NavLink, Link, Navigate } from 'react-router-dom';
-import { LayoutDashboard, Store, ShoppingBag, Wallet, PartyPopper, ShieldCheck, ExternalLink, Loader2, Clapperboard, Boxes } from 'lucide-react';
+import { Routes, Route, NavLink, Link, Navigate, useLocation } from 'react-router-dom';
+import { LayoutDashboard, Store, ShoppingBag, Wallet, PartyPopper, ShieldCheck, ExternalLink, Loader2, Clapperboard, Boxes, Bell, LayoutGrid, X } from 'lucide-react';
 import { supabase } from '../../lib/supabaseClient';
 import AdminOverview from './AdminOverview';
 import AdminStores from './AdminStores';
@@ -12,38 +12,72 @@ import AdminStudio from './AdminStudio';
 import AdminStock from './AdminStock';
 import { PageHeader } from '../../components/vendor/ui';
 
-const NAV = [
-  { to: '/admin', label: 'Vue d’ensemble', short: 'Accueil', icon: LayoutDashboard, end: true },
-  { to: '/admin/boutiques', label: 'Boutiques', short: 'Boutiques', icon: Store },
-  { to: '/admin/commandes', label: 'Commandes', short: 'Commandes', icon: ShoppingBag },
-  { to: '/admin/retraits', label: 'Retraits', short: 'Retraits', icon: Wallet, badge: 'withdrawals' },
-  { to: '/admin/festival', label: 'Festival', short: 'Festival', icon: PartyPopper },
-  { to: '/admin/studio', label: 'Studio pub', short: 'Studio', icon: Clapperboard, badge: 'studio' },
-  { to: '/admin/stock', label: 'Stock Pro', short: 'Stock', icon: Boxes, badge: 'stock' },
+type NavItem = { to: string; label: string; short: string; icon: any; end?: boolean; badge?: string };
+const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
+  {
+    title: 'Pilotage',
+    items: [
+      { to: '/admin', label: 'Vue d’ensemble', short: 'Accueil', icon: LayoutDashboard, end: true },
+      { to: '/admin/boutiques', label: 'Boutiques', short: 'Boutiques', icon: Store },
+      { to: '/admin/commandes', label: 'Commandes', short: 'Commandes', icon: ShoppingBag },
+      { to: '/admin/retraits', label: 'Retraits', short: 'Retraits', icon: Wallet, badge: 'withdrawals' },
+    ],
+  },
+  {
+    title: 'Services payants',
+    items: [
+      { to: '/admin/studio', label: 'Studio pub', short: 'Studio', icon: Clapperboard, badge: 'studio' },
+      { to: '/admin/stock', label: 'Stock Pro', short: 'Stock', icon: Boxes, badge: 'stock' },
+      { to: '/admin/festival', label: 'Festival', short: 'Festival', icon: PartyPopper },
+    ],
+  },
 ];
+const NAV = NAV_GROUPS.flatMap((g) => g.items);
+// Mobile : 4 onglets fixes, le reste dans « Plus »
+const MOBILE_MAIN = NAV.slice(0, 4);
+const MOBILE_MORE = NAV.slice(4);
+
+const isActive = (item: NavItem, path: string) => (item.end ? path === item.to || path === `${item.to}/` : path.startsWith(item.to));
+
+function Badge({ n, className = '' }: { n?: number; className?: string }) {
+  if (!n) return null;
+  return (
+    <span className={`flex h-5 min-w-5 items-center justify-center rounded-full bg-orange-500 px-1.5 text-[11px] font-bold leading-none text-white ${className}`}>
+      {n > 99 ? '99+' : n}
+    </span>
+  );
+}
 
 // Poste de pilotage de l'administrateur : coque (menu) + pages.
 export default function AdminDashboard() {
   const [allowed, setAllowed] = useState<boolean | null>(null);
   const [badges, setBadges] = useState<Record<string, number>>({});
+  const [email, setEmail] = useState('');
+  const [moreOpen, setMoreOpen] = useState(false);
+  const { pathname } = useLocation();
 
   useEffect(() => {
     // Le rôle admin est vérifié en base (table admins) ; la RLS protège les données de toute façon.
     supabase.rpc('is_admin').then(({ data }) => setAllowed(!!data));
+    supabase.auth.getUser().then(({ data }) => setEmail(data?.user?.email || ''));
   }, []);
+
+  useEffect(() => { setMoreOpen(false); window.scrollTo(0, 0); }, [pathname]);
 
   useEffect(() => {
     if (!allowed) return;
+    const count = (table: string, status: string) =>
+      supabase.from(table).select('id', { count: 'exact', head: true }).eq('status', status).then(({ count: c, error }) => (error ? 0 : c || 0));
     const refresh = () =>
       Promise.all([
-        supabase.from('withdrawal_requests').select('id', { count: 'exact', head: true }).eq('status', 'en_cours'),
-        supabase.from('studio_requests').select('id', { count: 'exact', head: true }).eq('status', 'en_attente'),
-        supabase.from('stock_requests').select('id', { count: 'exact', head: true }).eq('status', 'en_attente'),
-      ]).then(([w, s, k]) => setBadges({ withdrawals: w.count || 0, studio: s.count || 0, stock: k.count || 0 }));
+        count('withdrawal_requests', 'en_cours'),
+        count('studio_requests', 'en_attente'),
+        count('stock_requests', 'en_attente'),
+      ]).then(([withdrawals, studio, stock]) => setBadges({ withdrawals, studio, stock }));
     refresh();
-    // Nouvelle demande de retrait : le compteur se met à jour tout seul.
+    // Nouvelle demande : les compteurs se mettent à jour tout seuls.
     const channel = supabase
-      .channel('admin_withdrawals')
+      .channel('admin_badges')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'withdrawal_requests' }, refresh)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'studio_requests' }, refresh)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'stock_requests' }, refresh)
@@ -60,53 +94,81 @@ export default function AdminDashboard() {
   }
   if (!allowed) return <Unauthorized />;
 
-  const link = ({ isActive }: { isActive: boolean }) =>
-    `flex items-center gap-3 rounded-xl px-3 py-2.5 text-[15px] font-semibold transition ${
-      isActive ? 'bg-white/10 text-white' : 'text-stone-400 hover:bg-white/5 hover:text-white'
+  const pending = (badges.withdrawals || 0) + (badges.studio || 0) + (badges.stock || 0);
+  const moreBadge = MOBILE_MORE.reduce((n, i) => n + (i.badge ? badges[i.badge] || 0 : 0), 0);
+  const current = NAV.find((i) => isActive(i, pathname));
+  const moreActive = MOBILE_MORE.some((i) => isActive(i, pathname));
+
+  const link = ({ isActive: on }: { isActive: boolean }) =>
+    `group flex items-center gap-3 rounded-xl px-3 py-2.5 text-[15px] font-semibold transition ${
+      on ? 'bg-white text-ink shadow-sm' : 'text-stone-400 hover:bg-white/5 hover:text-white'
     }`;
 
   return (
     <div className="flex min-h-screen w-full bg-[#f6f5f3] text-ink">
       {/* Menu latéral (ordinateur) */}
       <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col bg-ink p-4 text-white lg:flex">
-        <div className="mb-8 flex items-center gap-3 px-2 pt-2">
+        <Link to="/admin" className="mb-6 flex items-center gap-3 px-2 pt-2">
           <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-orange-500 text-ink">
             <ShieldCheck size={20} />
           </span>
-          <div>
-            <p className="font-extrabold leading-tight">FestiSolde</p>
-            <p className="text-xs font-semibold text-stone-400">Administration</p>
-          </div>
-        </div>
-        <nav className="flex-1 space-y-1" aria-label="Administration">
-          {NAV.map(({ to, label, icon: Icon, end, badge }) => (
-            <NavLink key={to} to={to} end={end} className={link}>
-              <Icon size={19} /> <span className="flex-1">{label}</span>
-              {badge && badges[badge] > 0 && (
-                <span className="rounded-full bg-orange-500 px-2 py-0.5 text-xs font-bold text-ink">{badges[badge]}</span>
-              )}
-            </NavLink>
+          <span>
+            <span className="block font-extrabold leading-tight">FestiSolde</span>
+            <span className="block text-xs font-semibold text-stone-400">Administration</span>
+          </span>
+        </Link>
+
+        {pending > 0 && (
+          <Link to="/admin" className="mb-5 flex items-center gap-3 rounded-2xl bg-orange-500/15 px-3 py-3 text-sm font-semibold text-orange-200 ring-1 ring-orange-500/30 hover:bg-orange-500/25">
+            <Bell size={17} className="shrink-0 text-orange-400" />
+            <span className="flex-1">{pending} demande{pending > 1 ? 's' : ''} en attente</span>
+          </Link>
+        )}
+
+        <nav className="flex-1 space-y-6 overflow-y-auto" aria-label="Administration">
+          {NAV_GROUPS.map((g) => (
+            <div key={g.title}>
+              <p className="px-3 pb-2 text-[11px] font-bold uppercase tracking-[0.14em] text-stone-500">{g.title}</p>
+              <div className="space-y-1">
+                {g.items.map(({ to, label, icon: Icon, end, badge }) => (
+                  <NavLink key={to} to={to} end={end} className={link}>
+                    <Icon size={19} /> <span className="flex-1">{label}</span>
+                    <Badge n={badge ? badges[badge] : 0} />
+                  </NavLink>
+                ))}
+              </div>
+            </div>
           ))}
         </nav>
-        <Link to="/" className="flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-semibold text-stone-400 hover:text-white">
-          <ExternalLink size={16} /> Voir le site
-        </Link>
+
+        <div className="mt-4 border-t border-white/10 pt-4">
+          {email && <p className="truncate px-3 pb-2 text-xs text-stone-500" title={email}>{email}</p>}
+          <Link to="/" className="flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-semibold text-stone-400 hover:bg-white/5 hover:text-white">
+            <ExternalLink size={16} /> Voir le site
+          </Link>
+        </div>
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Barre du haut (mobile) */}
-        <header className="sticky top-0 z-30 flex h-14 items-center justify-between bg-ink px-4 text-white lg:hidden">
-          <span className="flex items-center gap-2 font-extrabold">
-            <ShieldCheck size={18} className="text-orange-400" /> Admin FestiSolde
-          </span>
+        <header className="sticky top-0 z-30 flex h-14 items-center gap-3 bg-ink px-4 text-white lg:hidden">
+          <Link to="/admin" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-orange-500 text-ink" aria-label="Vue d’ensemble">
+            <ShieldCheck size={17} />
+          </Link>
+          <span className="min-w-0 flex-1 truncate font-extrabold">{current?.label || 'Administration'}</span>
+          {pending > 0 && (
+            <Link to="/admin" className="flex items-center gap-1.5 rounded-full bg-orange-500/20 px-3 py-1.5 text-xs font-bold text-orange-200" aria-label={`${pending} demandes en attente`}>
+              <Bell size={14} /> {pending}
+            </Link>
+          )}
           <Link to="/" className="rounded-full p-2 text-stone-300" aria-label="Voir le site">
             <ExternalLink size={18} />
           </Link>
         </header>
 
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-28 pt-6 sm:px-6 lg:px-10 lg:pb-12 lg:pt-10">
+        <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-28 pt-5 sm:px-6 lg:px-10 lg:pb-12 lg:pt-10">
           <Routes>
-            <Route index element={<AdminOverview />} />
+            <Route index element={<AdminOverview badges={badges} />} />
             <Route path="boutiques" element={<AdminStores />} />
             <Route path="boutiques/:storeId" element={<AdminStoreDetail />} />
             <Route path="commandes" element={<AdminOrders />} />
@@ -118,31 +180,65 @@ export default function AdminDashboard() {
           </Routes>
         </main>
 
-        {/* Navigation du bas (mobile) */}
+        {/* Navigation du bas (mobile) : 4 onglets + « Plus » */}
         <nav
-          className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-6 border-t border-stone-200 bg-white/95 backdrop-blur-md lg:hidden"
+          className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-stone-200 bg-white/95 backdrop-blur-md lg:hidden"
           style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
           aria-label="Administration"
         >
-          {NAV.map(({ to, short, icon: Icon, end, badge }) => (
+          {MOBILE_MAIN.map(({ to, short, icon: Icon, end, badge }) => (
             <NavLink
               key={to}
               to={to}
               end={end}
-              className={({ isActive }) =>
-                `relative flex flex-col items-center gap-1 py-2.5 text-[11px] font-semibold ${isActive ? 'text-orange-600' : 'text-ink-muted'}`
+              className={({ isActive: on }) =>
+                `relative flex flex-col items-center gap-1 py-2.5 text-[11px] font-semibold ${on && !moreOpen ? 'text-orange-600' : 'text-ink-muted'}`
               }
             >
               <Icon size={21} />
               {short}
-              {badge && badges[badge] > 0 && (
-                <span className="absolute right-[22%] top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-orange-600 px-1 text-[10px] font-bold text-white">
-                  {badges[badge]}
-                </span>
-              )}
+              <Badge n={badge ? badges[badge] : 0} className="absolute left-1/2 top-1 ml-1.5 h-4 min-w-4 px-1 text-[10px]" />
             </NavLink>
           ))}
+          <button
+            type="button"
+            onClick={() => setMoreOpen((v) => !v)}
+            aria-expanded={moreOpen}
+            className={`relative flex flex-col items-center gap-1 py-2.5 text-[11px] font-semibold ${moreOpen || moreActive ? 'text-orange-600' : 'text-ink-muted'}`}
+          >
+            {moreOpen ? <X size={21} /> : <LayoutGrid size={21} />}
+            Plus
+            {!moreOpen && <Badge n={moreBadge} className="absolute left-1/2 top-1 ml-1.5 h-4 min-w-4 px-1 text-[10px]" />}
+          </button>
         </nav>
+
+        {moreOpen && (
+          <div className="fixed inset-0 z-30 lg:hidden" role="dialog" aria-modal="true" aria-label="Plus de rubriques">
+            <button type="button" className="absolute inset-0 bg-ink/40 backdrop-blur-[2px]" aria-label="Fermer" onClick={() => setMoreOpen(false)} />
+            <div className="absolute inset-x-0 bottom-0 rounded-t-3xl bg-white px-4 pt-3 shadow-2xl" style={{ paddingBottom: 'calc(5rem + env(safe-area-inset-bottom))' }}>
+              <span className="mx-auto mb-4 block h-1 w-10 rounded-full bg-stone-200" />
+              <p className="px-1 pb-2 text-xs font-bold uppercase tracking-[0.14em] text-ink-muted">Services payants</p>
+              <div className="grid grid-cols-3 gap-2">
+                {MOBILE_MORE.map(({ to, label, icon: Icon, badge }) => (
+                  <NavLink
+                    key={to}
+                    to={to}
+                    className={({ isActive: on }) =>
+                      `relative flex flex-col items-center gap-2 rounded-2xl p-4 text-center text-sm font-bold ${on ? 'bg-orange-50 text-orange-700 ring-1 ring-orange-200' : 'bg-stone-50 text-ink'}`
+                    }
+                  >
+                    <Icon size={24} />
+                    {label}
+                    <Badge n={badge ? badges[badge] : 0} className="absolute right-2 top-2" />
+                  </NavLink>
+                ))}
+              </div>
+              <Link to="/" className="mt-3 flex items-center justify-center gap-2 rounded-2xl p-3 text-sm font-semibold text-ink-muted">
+                <ExternalLink size={16} /> Voir le site
+              </Link>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

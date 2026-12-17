@@ -2,14 +2,16 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ShoppingBag, Wallet, Store, Package, AlertTriangle, Clock, PartyPopper, MessageCircleOff, ChevronRight, RefreshCw, PackageX,
+  Clapperboard, Boxes, CheckCircle2,
 } from 'lucide-react';
 import { supabase } from '../../lib/supabaseClient';
 import { PageHeader, Card, SectionTitle, StatCard, PageLoader, formatF } from '../../components/vendor/ui';
 
 const PERIODS = [['today', 'Aujourd’hui'], ['week', '7 jours'], ['month', '30 jours']];
 
-export default function AdminOverview() {
+export default function AdminOverview({ badges = {} }) {
   const [data, setData] = useState(null);
+  const [subs, setSubs] = useState({});
   const [error, setError] = useState('');
   const [period, setPeriod] = useState('week');
 
@@ -18,6 +20,9 @@ export default function AdminOverview() {
     const { data: d, error: err } = await supabase.rpc('admin_overview');
     if (err) setError(err.message);
     else setData(d);
+    // Abonnements : facultatif (migrations Studio / Stock Pro peut-être pas encore passées)
+    const [studio, stock] = await Promise.all([supabase.rpc('admin_studio_stats'), supabase.rpc('admin_stock_stats')]);
+    setSubs({ studio: studio.error ? null : studio.data, stock: stock.error ? null : stock.data });
   };
 
   useEffect(() => { load(); }, []);
@@ -36,6 +41,8 @@ export default function AdminOverview() {
   const { orders, revenue, stores, products, todo, money, series } = data;
   const todos = [
     todo.withdrawals > 0 && { to: '/admin/retraits', icon: Wallet, tone: 'bg-orange-50 text-orange-900', text: `${todo.withdrawals} retrait${todo.withdrawals > 1 ? 's' : ''} à valider (${formatF(todo.withdrawals_amount)})` },
+    badges.studio > 0 && { to: '/admin/studio', icon: Clapperboard, tone: 'bg-violet-50 text-violet-900', text: `${badges.studio} paiement${badges.studio > 1 ? 's' : ''} Studio pub à valider` },
+    badges.stock > 0 && { to: '/admin/stock', icon: Boxes, tone: 'bg-emerald-50 text-emerald-900', text: `${badges.stock} abonnement${badges.stock > 1 ? 's' : ''} Stock Pro à valider` },
     todo.stuck_orders > 0 && { to: '/admin/commandes?filtre=bloquees', icon: Clock, tone: 'bg-red-50 text-red-900', text: `${todo.stuck_orders} commande${todo.stuck_orders > 1 ? 's' : ''} non traitée${todo.stuck_orders > 1 ? 's' : ''} depuis plus de 48 h` },
     todo.stands_unpaid > 0 && { to: '/admin/festival', icon: PartyPopper, tone: 'bg-amber-50 text-amber-900', text: `${todo.stands_unpaid} stand${todo.stands_unpaid > 1 ? 's' : ''} réservé${todo.stands_unpaid > 1 ? 's' : ''} sans acompte` },
     todo.stands_balance > 0 && { to: '/admin/festival', icon: PartyPopper, tone: 'bg-sky-50 text-sky-900', text: `${todo.stands_balance} stand${todo.stands_balance > 1 ? 's' : ''} avec solde à encaisser` },
@@ -53,26 +60,26 @@ export default function AdminOverview() {
         title="Vue d’ensemble"
         subtitle={new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}
         actions={
-          <button onClick={() => { setData(null); load(); }} className="shop-btn-ghost">
-            <RefreshCw size={16} /> Actualiser
+          <button onClick={() => { setData(null); load(); }} className="shop-btn-ghost px-3 sm:px-5" aria-label="Actualiser">
+            <RefreshCw size={16} /> <span className="hidden sm:inline">Actualiser</span>
           </button>
         }
       />
 
       {/* À traiter */}
-      <SectionTitle>À traiter</SectionTitle>
+      <SectionTitle>À traiter{todos.length > 0 && <span className="ml-2 rounded-full bg-ink px-2 py-0.5 align-middle text-xs text-white">{todos.length}</span>}</SectionTitle>
       {todos.length > 0 ? (
         <div className="mb-8 grid gap-2 md:grid-cols-2">
           {todos.map(({ to, icon: Icon, tone, text }) => (
-            <Link key={text} to={to} className={`flex items-center gap-3 rounded-2xl p-4 transition hover:brightness-95 ${tone}`}>
-              <Icon size={20} className="shrink-0" aria-hidden="true" />
-              <span className="flex-1 text-[15px] font-semibold">{text}</span>
-              <ChevronRight size={18} aria-hidden="true" />
+            <Link key={text} to={to} className={`flex items-center gap-3 rounded-2xl p-3.5 transition hover:brightness-95 ${tone}`}>
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/70"><Icon size={19} aria-hidden="true" /></span>
+              <span className="flex-1 text-[15px] font-semibold leading-snug">{text}</span>
+              <ChevronRight size={18} className="shrink-0 opacity-60" aria-hidden="true" />
             </Link>
           ))}
         </div>
       ) : (
-        <p className="mb-8 rounded-2xl bg-emerald-50 p-4 font-semibold text-emerald-800">Rien d’urgent : tout est à jour.</p>
+        <p className="mb-8 flex items-center gap-2 rounded-2xl bg-emerald-50 p-4 font-semibold text-emerald-800"><CheckCircle2 size={20} /> Rien d’urgent : tout est à jour.</p>
       )}
 
       {/* Activité */}
@@ -92,7 +99,7 @@ export default function AdminOverview() {
           ))}
         </div>
       </div>
-      <div className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 md:gap-4 xl:grid-cols-4">
         <StatCard label="Commandes" value={orders[period]} hint={`${orders.total} au total`} icon={ShoppingBag} tone="orange" to="/admin/commandes" />
         <StatCard label="Ventes des boutiques" value={formatF(revenue[period])} hint={`sur ${periodLabel}, hors annulations`} icon={Wallet} tone="green" />
         <StatCard label="Boutiques" value={stores.total} hint={`+${stores.new_week} cette semaine · ${stores.hidden} suspendue${stores.hidden > 1 ? 's' : ''}`} icon={Store} tone="blue" to="/admin/boutiques" />
@@ -126,12 +133,32 @@ export default function AdminOverview() {
 
       {/* Argent */}
       <div className="mt-8"><SectionTitle>Argent</SectionTitle></div>
-      <div className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 md:gap-4 xl:grid-cols-4">
         <StatCard label="Soldes des vendeurs" value={formatF(money.wallets)} hint="dû aux vendeurs" icon={Wallet} />
         <StatCard label="Retraits versés" value={formatF(money.withdrawn)} hint="depuis le début" icon={Wallet} to="/admin/retraits" />
         <StatCard label="Commissions" value={formatF(money.commissions)} hint="10 % des retraits" icon={Wallet} tone="green" />
         <StatCard label="Stands encaissés" value={formatF(money.stands)} hint="festival" icon={PartyPopper} tone="orange" to="/admin/festival" />
       </div>
+
+      {(subs.studio || subs.stock) && (
+        <>
+          <div className="mt-8"><SectionTitle>Abonnements</SectionTitle></div>
+          <div className="grid grid-cols-2 gap-3 md:gap-4 xl:grid-cols-4">
+            {subs.studio && (
+              <>
+                <StatCard label="Studio pub · ce mois" value={formatF(subs.studio.revenue_month)} hint={`${formatF(subs.studio.revenue_total)} au total`} icon={Clapperboard} tone="orange" to="/admin/studio" />
+                <StatCard label="Abonnés Studio Pro" value={subs.studio.pro_active} hint={`${subs.studio.videos_made} vidéos créées`} icon={Clapperboard} to="/admin/studio" />
+              </>
+            )}
+            {subs.stock && (
+              <>
+                <StatCard label="Stock Pro · ce mois" value={formatF(subs.stock.revenue_month)} hint={`${formatF(subs.stock.revenue_total)} au total`} icon={Boxes} tone="green" to="/admin/stock" />
+                <StatCard label="Boutiques Stock Pro" value={subs.stock.active} hint={`dont ${subs.stock.trials} en essai gratuit`} icon={Boxes} to="/admin/stock" />
+              </>
+            )}
+          </div>
+        </>
+      )}
 
       {stores.verified === 0 && stores.total > 0 && (
         <p className="mt-8 flex items-start gap-2 rounded-2xl bg-stone-100 p-4 text-sm text-ink-soft">

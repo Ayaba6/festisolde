@@ -6,7 +6,7 @@ export const formatF = (v) => `${Math.round(Number(v) || 0).toLocaleString('fr-F
 
 export function PageHeader({ title, subtitle, actions, eyebrow }) {
   return (
-    <div className="mb-8 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+    <div className="mb-6 flex flex-wrap items-end justify-between gap-x-4 gap-y-3 md:mb-8">
       <div className="min-w-0">
         {eyebrow && <p className="shop-eyebrow mb-1.5">{eyebrow}</p>}
         <h1 className="truncate text-2xl font-extrabold tracking-tight text-ink md:text-3xl">{title}</h1>
