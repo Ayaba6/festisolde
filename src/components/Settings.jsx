@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabaseClient';
 import { useNavigate } from 'react-router-dom';
 import DeliverySettings from './vendor/DeliverySettings';
+import StockProCard, { useStockStatus } from './vendor/StockProCard';
 import { 
   Store, 
   Smartphone, 
@@ -18,6 +19,7 @@ export default function Settings() {
   const [updating, setUpdating] = useState(false);
   const [message, setMessage] = useState('');
   const [user, setUser] = useState(null);
+  const stock = useStockStatus();
   const [storeData, setStoreData] = useState({
     name: '',
     whatsapp_number: '',
@@ -167,6 +169,14 @@ export default function Settings() {
         </div>
 
         <DeliverySettings />
+
+        <section className="space-y-3">
+          <div className="px-2">
+            <h2 className="text-lg font-extrabold text-ink">Modules</h2>
+            <p className="text-sm text-ink-muted">Ajoutez des outils à votre espace selon vos besoins. Désactiver un module le masque sans effacer vos données.</p>
+          </div>
+          <StockProCard status={stock.status} onUpdate={stock.update} storeName={storeData.name} showLink />
+        </section>
       </div>
 
     </div>

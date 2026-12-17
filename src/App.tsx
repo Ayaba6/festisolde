@@ -36,12 +36,13 @@ const Studio = lazy(() => import('./pages/Vendor/Studio'));
 const Caisse = lazy(() => import('./pages/Vendor/Caisse'));
 const Clients = lazy(() => import('./pages/Vendor/Clients'));
 const PromoCodes = lazy(() => import('./pages/Vendor/PromoCodes'));
+const StockPro = lazy(() => import('./pages/Vendor/StockPro'));
 import ShopLayout from './components/ShopLayout';
 
 import {
   LayoutDashboard, Package, LogOut, ExternalLink, Wallet,
   Palette, Settings as SettingsIcon, Menu, X, Zap, BarChart3, Loader2, PartyPopper, Clapperboard, Calculator, BookUser,
-  Ticket,
+  Ticket, Boxes,
 } from 'lucide-react';
 
 const getSubdomain = () => window.location.hostname.split('.')[0];
@@ -63,12 +64,15 @@ const VENDOR_SECONDARY = [
   { to: '/ma-boutique', icon: Palette, label: 'Ma vitrine' },
   { to: '/settings', icon: SettingsIcon, label: 'Paramètres' },
 ];
-const VENDOR_PATHS = [...VENDOR_NAV, ...VENDOR_SECONDARY].map((l) => l.to).concat('/withdrawal-history');
+// Module payant, affiché dans le menu seulement si le vendeur l'a activé
+const STOCK_LINK = { to: '/products-manage/stock', icon: Boxes, label: 'Stock Pro' };
+const VENDOR_PATHS = [...VENDOR_NAV, ...VENDOR_SECONDARY, STOCK_LINK].map((l) => l.to).concat('/withdrawal-history');
 
 export default function App() {
   const [user, setUser] = useState<any>(null);
   const [store, setStore] = useState<{ name: string; slug: string; logo_url?: string } | null>(null);
   const [loading, setLoading] = useState(true);
+  const [stockOn, setStockOn] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
   const location = useLocation();
@@ -92,6 +96,15 @@ export default function App() {
     supabase.from('stores').select('name, slug, logo_url').eq('owner_id', user.id).maybeSingle()
       .then(({ data }) => setStore(data));
   }, [user]);
+
+  useEffect(() => {
+    if (!user) { setStockOn(false); return; }
+    supabase.rpc('stock_status').then(({ data, error }) => setStockOn(!error && !!data?.enabled));
+    const onChange = (e: Event) => setStockOn(!!(e as CustomEvent).detail?.enabled);
+    window.addEventListener('fs-stock-changed', onChange);
+    return () => window.removeEventListener('fs-stock-changed', onChange);
+  }, [user]);
+  const secondaryNav = stockOn ? [VENDOR_SECONDARY[0], STOCK_LINK, ...VENDOR_SECONDARY.slice(1)] : VENDOR_SECONDARY;
 
   useEffect(() => { setIsMobileMenuOpen(false); }, [location.pathname]);
 
@@ -141,7 +154,7 @@ export default function App() {
           </NavLink>
         ))}
         <p className="px-3 pb-1 pt-6 text-xs font-bold uppercase tracking-[0.14em] text-stone-400">Ma boutique</p>
-        {VENDOR_SECONDARY.map(({ to, icon: Icon, label }) => (
+        {secondaryNav.map(({ to, icon: Icon, label }) => (
           <NavLink key={to} to={to} className={navLinkClass}>
             <Icon size={19} /> {label}
           </NavLink>
@@ -223,6 +236,7 @@ export default function App() {
             <Route path="/caisse" element={user ? <Caisse /> : <Navigate to="/auth" />} />
             <Route path="/revenus/clients" element={user ? <Clients /> : <Navigate to="/auth" />} />
             <Route path="/products-manage/codes-promo" element={user ? <PromoCodes /> : <Navigate to="/auth" />} />
+            <Route path="/products-manage/stock" element={user ? <StockPro /> : <Navigate to="/auth" />} />
             <Route path="/revenus" element={user ? <Revenues /> : <Navigate to="/auth" />} />
             <Route path="/withdrawal-history" element={user ? <WithdrawalHistory /> : <Navigate to="/auth" />} />
             <Route path="/ma-boutique" element={user ? <StoreSettings /> : <Navigate to="/auth" />} />

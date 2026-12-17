@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Routes, Route, NavLink, Link, Navigate } from 'react-router-dom';
-import { LayoutDashboard, Store, ShoppingBag, Wallet, PartyPopper, ShieldCheck, ExternalLink, Loader2, Clapperboard } from 'lucide-react';
+import { LayoutDashboard, Store, ShoppingBag, Wallet, PartyPopper, ShieldCheck, ExternalLink, Loader2, Clapperboard, Boxes } from 'lucide-react';
 import { supabase } from '../../lib/supabaseClient';
 import AdminOverview from './AdminOverview';
 import AdminStores from './AdminStores';
@@ -9,6 +9,7 @@ import AdminOrders from './AdminOrders';
 import AdminWithdrawals from './AdminWithdrawals';
 import AdminFestival from './AdminFestival';
 import AdminStudio from './AdminStudio';
+import AdminStock from './AdminStock';
 import { PageHeader } from '../../components/vendor/ui';
 
 const NAV = [
@@ -18,6 +19,7 @@ const NAV = [
   { to: '/admin/retraits', label: 'Retraits', short: 'Retraits', icon: Wallet, badge: 'withdrawals' },
   { to: '/admin/festival', label: 'Festival', short: 'Festival', icon: PartyPopper },
   { to: '/admin/studio', label: 'Studio pub', short: 'Studio', icon: Clapperboard, badge: 'studio' },
+  { to: '/admin/stock', label: 'Stock Pro', short: 'Stock', icon: Boxes, badge: 'stock' },
 ];
 
 // Poste de pilotage de l'administrateur : coque (menu) + pages.
@@ -36,13 +38,15 @@ export default function AdminDashboard() {
       Promise.all([
         supabase.from('withdrawal_requests').select('id', { count: 'exact', head: true }).eq('status', 'en_cours'),
         supabase.from('studio_requests').select('id', { count: 'exact', head: true }).eq('status', 'en_attente'),
-      ]).then(([w, s]) => setBadges({ withdrawals: w.count || 0, studio: s.count || 0 }));
+        supabase.from('stock_requests').select('id', { count: 'exact', head: true }).eq('status', 'en_attente'),
+      ]).then(([w, s, k]) => setBadges({ withdrawals: w.count || 0, studio: s.count || 0, stock: k.count || 0 }));
     refresh();
     // Nouvelle demande de retrait : le compteur se met à jour tout seul.
     const channel = supabase
       .channel('admin_withdrawals')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'withdrawal_requests' }, refresh)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'studio_requests' }, refresh)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'stock_requests' }, refresh)
       .subscribe();
     return () => { supabase.removeChannel(channel); };
   }, [allowed]);
@@ -108,6 +112,7 @@ export default function AdminDashboard() {
             <Route path="commandes" element={<AdminOrders />} />
             <Route path="retraits" element={<AdminWithdrawals />} />
             <Route path="studio" element={<AdminStudio />} />
+            <Route path="stock" element={<AdminStock />} />
             <Route path="festival" element={<><PageHeader eyebrow="Administration" title="Festival" subtitle="Stands, paiements et relances" /><AdminFestival /></>} />
             <Route path="*" element={<Navigate to="/admin" replace />} />
           </Routes>
