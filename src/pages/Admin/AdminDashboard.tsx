@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Routes, Route, NavLink, Link, Navigate, useLocation } from 'react-router-dom';
-import { LayoutDashboard, Store, ShoppingBag, Wallet, PartyPopper, ShieldCheck, ExternalLink, Loader2, Clapperboard, Boxes, Bell, LayoutGrid, X } from 'lucide-react';
+import { Routes, Route, NavLink, Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { LayoutDashboard, Store, ShoppingBag, Wallet, PartyPopper, ShieldCheck, ExternalLink, Loader2, Clapperboard, Boxes, Bell, LayoutGrid, X, LogOut } from 'lucide-react';
 import { supabase } from '../../lib/supabaseClient';
 import AdminOverview from './AdminOverview';
 import AdminStores from './AdminStores';
@@ -55,6 +55,15 @@ export default function AdminDashboard() {
   const [email, setEmail] = useState('');
   const [moreOpen, setMoreOpen] = useState(false);
   const { pathname } = useLocation();
+  const navigate = useNavigate();
+  const [signingOut, setSigningOut] = useState(false);
+
+  const signOut = async () => {
+    if (!window.confirm('Se déconnecter de l’administration ?')) return;
+    setSigningOut(true);
+    await supabase.auth.signOut();
+    navigate('/auth', { replace: true });
+  };
 
   useEffect(() => {
     // Le rôle admin est vérifié en base (table admins) ; la RLS protège les données de toute façon.
@@ -146,6 +155,9 @@ export default function AdminDashboard() {
           <Link to="/" className="flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-semibold text-stone-400 hover:bg-white/5 hover:text-white">
             <ExternalLink size={16} /> Voir le site
           </Link>
+          <button type="button" onClick={signOut} disabled={signingOut} className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-semibold text-stone-400 transition hover:bg-red-500/10 hover:text-red-300">
+            {signingOut ? <Loader2 size={16} className="animate-spin" /> : <LogOut size={16} />} Déconnexion
+          </button>
         </div>
       </aside>
 
@@ -233,9 +245,15 @@ export default function AdminDashboard() {
                   </NavLink>
                 ))}
               </div>
-              <Link to="/" className="mt-3 flex items-center justify-center gap-2 rounded-2xl p-3 text-sm font-semibold text-ink-muted">
-                <ExternalLink size={16} /> Voir le site
-              </Link>
+              <div className="mt-3 grid grid-cols-2 gap-2">
+                <Link to="/" className="flex items-center justify-center gap-2 rounded-2xl bg-stone-50 p-3 text-sm font-semibold text-ink-soft">
+                  <ExternalLink size={16} /> Voir le site
+                </Link>
+                <button type="button" onClick={signOut} disabled={signingOut} className="flex items-center justify-center gap-2 rounded-2xl bg-red-50 p-3 text-sm font-semibold text-red-700">
+                  {signingOut ? <Loader2 size={16} className="animate-spin" /> : <LogOut size={16} />} Déconnexion
+                </button>
+              </div>
+              {email && <p className="mt-2 truncate text-center text-xs text-ink-muted">Connecté : {email}</p>}
             </div>
           </div>
         )}
