@@ -108,6 +108,7 @@ export default function AdminStudio() {
                   </p>
                 </div>
                 <StatusBadge status={r.status} />
+                {r.paid_online && <span className="rounded-full bg-sky-50 px-2 py-0.5 text-[11px] font-bold text-sky-700">Payé en ligne</span>}
               </div>
 
               <div className="mt-4 rounded-2xl bg-orange-50 p-4">

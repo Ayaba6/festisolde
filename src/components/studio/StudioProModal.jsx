@@ -1,16 +1,20 @@
-// Achat de vidéos sans filigrane : demande enregistrée en base, paiement Mobile Money, validation par l'admin.
+// Achat de vidéos sans filigrane : demande enregistrée en base, puis
+// - paiement en ligne LigdiCash (activation automatique), si VITE_ONLINE_PAYMENT=true ;
+// - sinon dépôt Mobile Money + WhatsApp, validé par l'admin.
 import { useState } from 'react';
-import { Crown, Minus, Plus, MessageCircle, Loader2, CheckCircle2, Clock } from 'lucide-react';
+import { Crown, Minus, Plus, MessageCircle, Loader2, CheckCircle2, Clock, Smartphone } from 'lucide-react';
 import { Modal, formatF } from '../vendor/ui';
-import { ADMIN_WHATSAPP } from '../../lib/config';
+import { ADMIN_WHATSAPP, ONLINE_PAYMENT } from '../../lib/config';
 
-export default function StudioProModal({ status, storeName, onClose, onRequest }) {
+export default function StudioProModal({ status, storeName, onClose, onRequest, onPay }) {
   const prices = status.prices || { unit: 250, pro: 2000, pro_days: 30 };
   const [plan, setPlan] = useState('pro');
   const [qty, setQty] = useState(1);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const [sent, setSent] = useState(null);
+  const [paying, setPaying] = useState(null);
+  const online = ONLINE_PAYMENT && !!onPay;
 
   const amount = plan === 'pro' ? prices.pro : prices.unit * qty;
   const describe = (r) => (r.plan === 'pro'
@@ -24,15 +28,30 @@ export default function StudioProModal({ status, storeName, onClose, onRequest }
     return `https://wa.me/${ADMIN_WHATSAPP}?text=${encodeURIComponent(msg)}`;
   };
 
+  // Redirige vers LigdiCash ; en cas d'échec on reste ici avec le message (WhatsApp reste possible).
+  const pay = async (r) => {
+    setPaying(r.id);
+    setError(null);
+    try {
+      await onPay(r.id);
+    } catch (e) {
+      setError(e?.message || 'Le paiement en ligne est indisponible.');
+      setPaying(null);
+    }
+  };
+
   const submit = async () => {
     setBusy(true);
     setError(null);
+    let r = null;
     try {
-      setSent(await onRequest(plan, plan === 'pro' ? 1 : qty));
+      r = await onRequest(plan, plan === 'pro' ? 1 : qty);
+      setSent(r);
     } catch (e) {
       setError(e?.message || 'La demande n\'a pas pu être envoyée.');
     }
     setBusy(false);
+    if (r && online) await pay(r);
   };
 
   if (sent) {
@@ -40,12 +59,26 @@ export default function StudioProModal({ status, storeName, onClose, onRequest }
       <Modal title="Demande enregistrée" subtitle="Plus qu'une étape" onClose={onClose} size="max-w-md">
         <div className="space-y-5 p-6 text-center">
           <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-green-50 text-green-600"><CheckCircle2 size={34} /></span>
-          <p className="text-ink-soft">
-            Envoyez-nous votre demande sur WhatsApp et faites le dépôt de <b className="text-ink">{formatF(sent.amount)}</b> par Orange Money ou Moov Money.
-            Dès que le paiement est reçu, nous activons votre <b className="text-ink">{describe(sent).toLowerCase()}</b>.
-          </p>
-          <a href={waLink(sent)} target="_blank" rel="noopener noreferrer" className="shop-btn w-full bg-[#25D366] py-4 text-white hover:opacity-90">
-            <MessageCircle size={18} /> Finaliser sur WhatsApp
+          {online ? (
+            <p className="text-ink-soft">
+              Payez <b className="text-ink">{formatF(sent.amount)}</b> par Orange Money ou Moov Money :
+              votre <b className="text-ink">{describe(sent).toLowerCase()}</b> s'active automatiquement dès la confirmation.
+            </p>
+          ) : (
+            <p className="text-ink-soft">
+              Envoyez-nous votre demande sur WhatsApp et faites le dépôt de <b className="text-ink">{formatF(sent.amount)}</b> par Orange Money ou Moov Money.
+              Dès que le paiement est reçu, nous activons votre <b className="text-ink">{describe(sent).toLowerCase()}</b>.
+            </p>
+          )}
+          {error && <p className="rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-700">{error}</p>}
+          {online && (
+            <button type="button" onClick={() => pay(sent)} disabled={!!paying} className="shop-btn-primary w-full py-4 text-base">
+              {paying ? <Loader2 size={18} className="animate-spin" /> : <Smartphone size={18} />} Payer {formatF(sent.amount)} maintenant
+            </button>
+          )}
+          <a href={waLink(sent)} target="_blank" rel="noopener noreferrer"
+            className={online ? 'shop-btn w-full border border-stone-200 py-3 hover:bg-stone-50' : 'shop-btn w-full bg-[#25D366] py-4 text-white hover:opacity-90'}>
+            <MessageCircle size={18} /> {online ? 'Payer en direct via WhatsApp' : 'Finaliser sur WhatsApp'}
           </a>
           <button type="button" onClick={onClose} className="text-sm font-bold text-ink-muted hover:text-ink">Fermer</button>
         </div>
@@ -90,7 +123,13 @@ export default function StudioProModal({ status, storeName, onClose, onRequest }
             {status.pending.map((r) => (
               <p key={r.id} className="flex items-center justify-between gap-2 py-1">
                 <span>{describe(r)} · {formatF(r.amount)}</span>
-                <a href={waLink(r)} target="_blank" rel="noopener noreferrer" className="shrink-0 text-xs font-bold text-green-700 underline">WhatsApp</a>
+                {online ? (
+                  <button type="button" onClick={() => pay(r)} disabled={!!paying} className="shrink-0 text-xs font-bold text-orange-700 underline">
+                    {paying === r.id ? 'Redirection…' : 'Payer'}
+                  </button>
+                ) : (
+                  <a href={waLink(r)} target="_blank" rel="noopener noreferrer" className="shrink-0 text-xs font-bold text-green-700 underline">WhatsApp</a>
+                )}
               </p>
             ))}
           </div>
@@ -98,10 +137,14 @@ export default function StudioProModal({ status, storeName, onClose, onRequest }
 
         {error && <p className="rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-700">{error}</p>}
 
-        <button type="button" onClick={submit} disabled={busy} className="shop-btn-primary w-full py-4 text-base">
-          {busy ? <Loader2 size={18} className="animate-spin" /> : <Crown size={18} />} Demander · {formatF(amount)}
+        <button type="button" onClick={submit} disabled={busy || !!paying} className="shop-btn-primary w-full py-4 text-base">
+          {busy || paying ? <Loader2 size={18} className="animate-spin" /> : <Crown size={18} />} {online ? 'Payer' : 'Demander'} · {formatF(amount)}
         </button>
-        <p className="text-center text-xs text-ink-muted">Paiement par Orange Money ou Moov Money. Activation dès réception du dépôt.</p>
+        <p className="text-center text-xs text-ink-muted">
+          {online
+            ? 'Paiement sécurisé LigdiCash par Orange Money ou Moov Money. Activation automatique.'
+            : 'Paiement par Orange Money ou Moov Money. Activation dès réception du dépôt.'}
+        </p>
       </div>
     </Modal>
   );

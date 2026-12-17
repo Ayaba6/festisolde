@@ -104,7 +104,7 @@ export const TEMPLATES = (function () {
 
   // 1. FLASH SALE --------------------------------------------------
   T.push({
-    id: 'flash', name: 'Flash Sale',
+    id: 'flash', name: 'Flash Sale', free: true, // offert sans abonnement (voir studio_free_templates en base)
     draw(ctx, sl, p, e) {
       const { W, H, t } = e;
       const L = layout(H);

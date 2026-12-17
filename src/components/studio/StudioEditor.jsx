@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check, ChevronUp, ChevronDown, X, Play, Pause, Volume2, VolumeX, Video, Download, Share2,
-  Crown, Upload, Loader2, Search, Package, Music2, Palette, SlidersHorizontal,
+  Crown, Upload, Loader2, Search, Package, Music2, Palette, SlidersHorizontal, Lock,
 } from 'lucide-react';
 import { Card, SectionTitle, formatF } from '../vendor/ui';
 import TemplatePicker from './TemplatePicker';
@@ -69,9 +69,14 @@ export default function StudioEditor({ products, storeName, status, onUseVideo, 
   const H = FORMATS[settings.format]?.h || 1920;
   const slides = useMemo(() => buildSlides(items, st), [items, st]);
   const total = slides.length * settings.dur;
-  const clean = status.pro || (status.credits > 0 && wantClean);
+  // Sans abonnement : seul le modèle offert est utilisable ; les autres demandent Pro ou 1 crédit.
+  const tpl = tplById(settings.template);
+  const premium = !tpl.free;
+  const isLocked = (t) => !t.free && !status.pro && !(status.credits > 0);
+  const locked = isLocked(tpl);
+  const clean = status.pro || (status.credits > 0 && (wantClean || premium));
 
-  live.current = { slides, st, H, tpl: tplById(settings.template), watermark: !clean, playing, total };
+  live.current = { slides, st, H, tpl, watermark: !clean, playing, total };
 
   const currentT = () => {
     const c = clock.current;
@@ -161,6 +166,7 @@ export default function StudioEditor({ products, storeName, status, onUseVideo, 
 
   // ---------- export ----------
   const exportVideo = async () => {
+    if (locked) return onOpenPro();
     if (!items.length) return setMessage('Choisissez au moins un produit.');
     if (!canRecord()) return setMessage('Votre navigateur ne permet pas de créer la vidéo. Essayez Chrome.');
     if (settings.music === 'custom' && !customMusic) return setMessage('Choisissez votre fichier audio ou une autre musique.');
@@ -297,7 +303,16 @@ export default function StudioEditor({ products, storeName, status, onUseVideo, 
         {/* 2. Style */}
         <Card className="p-5 sm:p-6">
           <SectionTitle><span className="flex items-center gap-2"><Palette size={20} className="text-orange-600" /> 2. Style de la pub</span></SectionTitle>
-          <TemplatePicker value={settings.template} onChange={(template) => set({ template })} items={items} settings={st} />
+          {!status.pro && (
+            <p className="mb-4 flex flex-wrap items-center gap-2 rounded-2xl bg-amber-50 p-3 text-sm text-amber-900">
+              <Crown size={16} /> {status.credits > 0
+                ? 'Les modèles Pro utilisent 1 crédit (vidéo sans filigrane).'
+                : '1 modèle offert. Essayez les autres en aperçu : ils sont inclus dans la formule Pro.'}
+              <button type="button" onClick={onOpenPro} className="font-bold text-orange-700 underline">Passer Pro</button>
+            </p>
+          )}
+          <TemplatePicker value={settings.template} onChange={(template) => set({ template })} items={items} settings={st}
+            isLocked={isLocked} showFree={!status.pro} />
 
           <h3 className="mb-3 mt-6 flex items-center gap-2 font-bold"><SlidersHorizontal size={17} className="text-orange-600" /> Réglages</h3>
           <div className="grid gap-4 sm:grid-cols-2">
@@ -354,6 +369,12 @@ export default function StudioEditor({ products, storeName, status, onUseVideo, 
               <Package size={30} /> Choisissez des produits pour voir l'aperçu.
             </div>
           )}
+          {locked && !exporting && (
+            <button type="button" onClick={onOpenPro}
+              className="absolute inset-x-3 bottom-3 flex items-center justify-center gap-2 rounded-xl bg-ink/85 px-3 py-2.5 text-sm font-bold text-amber-300 backdrop-blur">
+              <Lock size={15} /> Modèle Pro « {tpl.name} » : débloquez-le
+            </button>
+          )}
           {exporting && (
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-ink/60 font-bold text-white">
               <span className="h-4 w-4 animate-pulse rounded-full bg-red-500" />
@@ -376,8 +397,8 @@ export default function StudioEditor({ products, storeName, status, onUseVideo, 
           ) : status.credits > 0 ? (
             <div className="flex flex-wrap items-center justify-between gap-2">
               <label className="flex items-center gap-2 font-semibold text-amber-900">
-                <input type="checkbox" checked={wantClean} onChange={(e) => setWantClean(e.target.checked)} className="h-4 w-4 accent-orange-600" />
-                Sans filigrane (1 crédit · il en reste {status.credits})
+                <input type="checkbox" checked={wantClean || premium} disabled={premium} onChange={(e) => setWantClean(e.target.checked)} className="h-4 w-4 accent-orange-600" />
+                Sans filigrane (1 crédit · il en reste {status.credits}){premium && ' · obligatoire pour ce modèle'}
               </label>
               <button type="button" onClick={onOpenPro} className="text-xs font-bold text-orange-700 underline">Acheter</button>
             </div>
@@ -391,8 +412,9 @@ export default function StudioEditor({ products, storeName, status, onUseVideo, 
 
         {message && <p className="mt-3 rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-700">{message}</p>}
 
-        <button type="button" onClick={exportVideo} disabled={exporting || !items.length} className="shop-btn-primary mt-4 w-full py-4 text-base disabled:opacity-50">
-          {exporting ? <Loader2 size={18} className="animate-spin" /> : <Video size={18} />} Créer la vidéo
+        <button type="button" onClick={exportVideo} disabled={exporting || (!items.length && !locked)}
+          className={`${locked ? 'shop-btn bg-amber-400 text-ink hover:bg-amber-300' : 'shop-btn-primary'} mt-4 w-full py-4 text-base disabled:opacity-50`}>
+          {exporting ? <Loader2 size={18} className="animate-spin" /> : locked ? <Crown size={18} /> : <Video size={18} />} {locked ? 'Débloquer ce modèle avec Pro' : 'Créer la vidéo'}
         </button>
         <p className="mt-2 text-center text-xs text-ink-muted">La vidéo est créée sur votre appareil. Gardez cette page ouverte pendant l'enregistrement.</p>
 
