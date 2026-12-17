@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { Crown, Minus, Plus, MessageCircle, Loader2, CheckCircle2, Clock, Smartphone } from 'lucide-react';
 import { Modal, formatF } from '../vendor/ui';
 import { ADMIN_WHATSAPP, ONLINE_PAYMENT } from '../../lib/config';
+import { launchActive } from '../../lib/studio/offers';
 
 export default function StudioProModal({ status, storeName, onClose, onRequest, onPay }) {
   const prices = status.prices || { unit: 250, pro: 2000, pro_days: 30 };
@@ -16,7 +17,10 @@ export default function StudioProModal({ status, storeName, onClose, onRequest, 
   const [paying, setPaying] = useState(null);
   const online = ONLINE_PAYMENT && !!onPay;
 
-  const amount = plan === 'pro' ? prices.pro : prices.unit * qty;
+  // Offre de lancement : le premier mois Pro à prix réduit (le serveur recalcule le montant)
+  const launch = launchActive(status) && prices.pro_launch > 0;
+  const proPrice = launch ? prices.pro_launch : prices.pro;
+  const amount = plan === 'pro' ? proPrice : prices.unit * qty;
   const describe = (r) => (r.plan === 'pro'
     ? `Formule Pro (${prices.pro_days * r.quantity} jours)`
     : `${r.quantity} vidéo${r.quantity > 1 ? 's' : ''} sans filigrane`);
@@ -110,9 +114,13 @@ export default function StudioProModal({ status, storeName, onClose, onRequest, 
             onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setPlan('pro'); } }}
             className={`relative cursor-pointer rounded-2xl border-2 bg-orange-50/50 p-4 transition ${plan === 'pro' ? 'border-orange-500 ring-4 ring-orange-100' : 'border-stone-100'}`}
           >
-            <span className="absolute -top-2.5 right-3 rounded-full bg-orange-600 px-2 py-0.5 text-[10px] font-bold text-white">Le plus rentable</span>
+            <span className="absolute -top-2.5 right-3 rounded-full bg-orange-600 px-2 py-0.5 text-[10px] font-bold text-white">{launch ? 'Offre de lancement −50 %' : 'Le plus rentable'}</span>
             <p className="flex items-center gap-1.5 font-bold"><Crown size={16} className="text-amber-500" /> Pro</p>
-            <p className="mt-1"><span className="text-2xl font-extrabold">{formatF(prices.pro)}</span><span className="text-xs text-ink-muted"> / {prices.pro_days} j</span></p>
+            <p className="mt-1">
+              <span className="text-2xl font-extrabold">{formatF(proPrice)}</span>
+              {launch && <s className="ml-1.5 text-sm text-ink-muted">{formatF(prices.pro)}</s>}
+              <span className="text-xs text-ink-muted"> / {launch ? '1er mois' : `${prices.pro_days} j`}</span>
+            </p>
             <p className="mt-3 text-sm text-ink-muted">Vidéos illimitées + toutes les affiches</p>
           </div>
         </div>

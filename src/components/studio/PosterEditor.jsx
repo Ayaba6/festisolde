@@ -80,15 +80,16 @@ export default function PosterEditor({ products, store, isPro, onOpenPro }) {
     return `affiche-${slug}-${tpl.id}-${s.format}.png`;
   };
 
-  const exportAs = async (mode) => {
-    if (locked) return onOpenPro();
+  // trial : modèle Pro exporté sans abonnement, avec le bandeau « version d'essai »
+  const exportAs = async (mode, trial = false) => {
+    if (locked && !trial) return onOpenPro();
     if (tpl.kind !== 'announce' && !chosen.length) return setMessage('Choisissez au moins un produit.');
     setMessage(null);
     setBusy(mode);
     try {
       await loadFonts();
       const format = mode === 'print' ? 'a4' : s.format;
-      const blob = await renderPoster(tpl, data, format);
+      const blob = await renderPoster(tpl, data, format, { trial: locked });
       if (mode === 'print') printPoster(blob);
       else if (mode === 'share') {
         const file = new File([blob], fileName(), { type: 'image/png' });
@@ -121,7 +122,7 @@ export default function PosterEditor({ products, store, isPro, onOpenPro }) {
           <SectionTitle><span className="flex items-center gap-2"><LayoutTemplate size={20} className="text-orange-600" /> 1. Modèle d'affiche</span></SectionTitle>
           {!isPro && (
             <p className="mb-4 flex flex-wrap items-center gap-2 rounded-2xl bg-amber-50 p-3 text-sm text-amber-900">
-              <Crown size={16} /> 2 modèles offerts. Tous les modèles sont inclus dans la formule Pro.
+              <Crown size={16} /> 2 modèles offerts. Les autres s’essaient gratuitement (avec filigrane) et sont inclus dans la formule Pro.
               <button type="button" onClick={onOpenPro} className="font-bold text-orange-700 underline">Passer Pro</button>
             </p>
           )}
@@ -211,9 +212,14 @@ export default function PosterEditor({ products, store, isPro, onOpenPro }) {
         {message && <p className="mt-3 rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-700">{message}</p>}
 
         {locked ? (
-          <button type="button" onClick={onOpenPro} className="shop-btn mt-4 w-full bg-amber-400 py-4 text-base text-ink hover:bg-amber-300">
-            <Crown size={18} /> Débloquer ce modèle avec Pro
-          </button>
+          <div className="mt-4 space-y-2">
+            <button type="button" onClick={onOpenPro} className="shop-btn w-full bg-amber-400 py-4 text-base text-ink hover:bg-amber-300">
+              <Crown size={18} /> Débloquer ce modèle avec Pro
+            </button>
+            <button type="button" onClick={() => exportAs('png', true)} disabled={!!busy} className="shop-btn-ghost w-full">
+              {busy === 'png' ? <Loader2 size={16} className="animate-spin" /> : <Download size={16} />} Télécharger la version d'essai (avec filigrane)
+            </button>
+          </div>
         ) : (
           <div className="mt-4 space-y-2">
             <button type="button" onClick={() => exportAs('png')} disabled={!!busy} className="shop-btn-primary w-full py-4 text-base">

@@ -7,6 +7,7 @@ import { PageHeader, PageLoader, EmptyState } from '../../components/vendor/ui';
 import StudioEditor from '../../components/studio/StudioEditor';
 import PosterEditor from '../../components/studio/PosterEditor';
 import StudioProModal from '../../components/studio/StudioProModal';
+import { WelcomeGift, LaunchOffer } from '../../components/studio/StudioOffers';
 
 export default function Studio() {
   const [store, setStore] = useState(null);
@@ -16,11 +17,15 @@ export default function Studio() {
   const [tab, setTab] = useState(() => localStorage.getItem('fs_studio_tab') || 'video');
   const [error, setError] = useState(null);
   const [notice, setNotice] = useState(null);
+  const [gift, setGift] = useState(false);
   const [params, setParams] = useSearchParams();
 
   const refreshStatus = useCallback(async () => {
     const { data, error: e } = await supabase.rpc('studio_status');
-    if (!e && data) setStatus(data);
+    if (!e && data) {
+      setStatus(data);
+      if (data.welcome) setGift(true); // cadeau attribué à l'instant
+    }
   }, []);
 
   useEffect(() => {
@@ -113,6 +118,8 @@ export default function Studio() {
         }
       />
       {error && <p className="mb-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+      {gift && <WelcomeGift onClose={() => setGift(false)} />}
+      <LaunchOffer status={status} onOpenPro={() => setShowPro(true)} />
       {notice && (
         <div role="status" className={`mb-4 flex items-start gap-2 rounded-xl p-3 text-sm font-semibold ${notice.ok ? 'bg-green-50 text-green-800' : 'bg-amber-50 text-amber-900'}`}>
           {notice.ok ? <CheckCircle2 size={18} className="shrink-0" /> : <AlertCircle size={18} className="shrink-0" />}

@@ -103,6 +103,27 @@ export function drawWatermark(c, H) {
   c.restore();
 }
 
+// Version d'essai d'un modèle Pro : texte en diagonale sur toute l'image
+export function drawTrialWatermark(c, H) {
+  c.save();
+  c.translate(W / 2, H / 2);
+  c.rotate(-0.45);
+  c.font = '800 54px Poppins';
+  c.textAlign = 'center';
+  c.textBaseline = 'middle';
+  c.lineJoin = 'round';
+  c.lineWidth = 3;
+  c.strokeStyle = 'rgba(0,0,0,.28)';
+  c.fillStyle = 'rgba(255,255,255,.4)';
+  const txt = 'VERSION D’ESSAI · FESTISOLDE STUDIO';
+  for (let k = -5; k <= 5; k++) {
+    c.strokeText(txt, 0, k * 240);
+    c.fillText(txt, 0, k * 240);
+  }
+  c.restore();
+}
+
+// watermark : false, true (filigrane discret) ou 'trial' (version d'essai d'un modèle Pro)
 export function drawAt(ctx, tpl, slides, t, H, settings, watermark = false) {
   const dur = settings.dur;
   const n = slides.length;
@@ -119,6 +140,7 @@ export function drawAt(ctx, tpl, slides, t, H, settings, watermark = false) {
     console.error(err);
   }
   ctx.restore();
+  if (watermark === 'trial') drawTrialWatermark(ctx, H);
   if (watermark) drawWatermark(ctx, H);
 }
 

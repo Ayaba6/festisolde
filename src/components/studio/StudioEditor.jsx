@@ -76,7 +76,7 @@ export default function StudioEditor({ products, storeName, status, onUseVideo, 
   const locked = isLocked(tpl);
   const clean = status.pro || (status.credits > 0 && (wantClean || premium));
 
-  live.current = { slides, st, H, tpl, watermark: !clean, playing, total };
+  live.current = { slides, st, H, tpl, watermark: clean ? false : locked ? 'trial' : true, playing, total };
 
   const currentT = () => {
     const c = clock.current;
@@ -166,7 +166,6 @@ export default function StudioEditor({ products, storeName, status, onUseVideo, 
 
   // ---------- export ----------
   const exportVideo = async () => {
-    if (locked) return onOpenPro();
     if (!items.length) return setMessage('Choisissez au moins un produit.');
     if (!canRecord()) return setMessage('Votre navigateur ne permet pas de créer la vidéo. Essayez Chrome.');
     if (settings.music === 'custom' && !customMusic) return setMessage('Choisissez votre fichier audio ou une autre musique.');
@@ -179,7 +178,9 @@ export default function StudioEditor({ products, storeName, status, onUseVideo, 
     try {
       await loadFonts();
       // Le serveur décide : sans filigrane seulement si Pro actif ou crédit disponible
-      const { clean: allowed } = await onUseVideo(clean, settings.template, settings.format);
+      const used = await onUseVideo(clean, settings.template, settings.format);
+      const allowed = used.clean;
+      const trial = !allowed && (used.trial ?? locked);
       const track = await getTrack(settings.music, customMusic?.buffer);
       const L = live.current;
       const canvas = canvasRef.current;
@@ -187,7 +188,7 @@ export default function StudioEditor({ products, storeName, status, onUseVideo, 
       const out = await recordVideo({
         canvas,
         total: L.total,
-        draw: (t) => drawAt(ctx, L.tpl, L.slides, t, L.H, L.st, !allowed),
+        draw: (t) => drawAt(ctx, L.tpl, L.slides, t, L.H, L.st, allowed ? false : trial ? 'trial' : true),
         track,
         volume: settings.vol / 100,
         monitor: sound,
@@ -196,7 +197,7 @@ export default function StudioEditor({ products, storeName, status, onUseVideo, 
       const slug = (storeName || 'boutique').toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
       const name = `festisolde-${slug}-${L.tpl.id}.${out.ext}`;
       const file = new File([out.blob], name, { type: out.type });
-      setResult({ url: URL.createObjectURL(out.blob), name, ext: out.ext, size: out.blob.size, file, clean: allowed });
+      setResult({ url: URL.createObjectURL(out.blob), name, ext: out.ext, size: out.blob.size, file, clean: allowed, trial });
     } catch (err) {
       setMessage(err?.message === 'unsupported'
         ? 'Votre navigateur ne permet pas de créer la vidéo. Essayez Chrome.'
@@ -307,7 +308,7 @@ export default function StudioEditor({ products, storeName, status, onUseVideo, 
             <p className="mb-4 flex flex-wrap items-center gap-2 rounded-2xl bg-amber-50 p-3 text-sm text-amber-900">
               <Crown size={16} /> {status.credits > 0
                 ? 'Les modèles Pro utilisent 1 crédit (vidéo sans filigrane).'
-                : '1 modèle offert. Essayez les autres en aperçu : ils sont inclus dans la formule Pro.'}
+                : '1 modèle offert. Les modèles Pro s’essaient gratuitement (avec filigrane) et sont inclus dans la formule Pro.'}
               <button type="button" onClick={onOpenPro} className="font-bold text-orange-700 underline">Passer Pro</button>
             </p>
           )}
@@ -412,10 +413,20 @@ export default function StudioEditor({ products, storeName, status, onUseVideo, 
 
         {message && <p className="mt-3 rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-700">{message}</p>}
 
-        <button type="button" onClick={exportVideo} disabled={exporting || (!items.length && !locked)}
-          className={`${locked ? 'shop-btn bg-amber-400 text-ink hover:bg-amber-300' : 'shop-btn-primary'} mt-4 w-full py-4 text-base disabled:opacity-50`}>
-          {exporting ? <Loader2 size={18} className="animate-spin" /> : locked ? <Crown size={18} /> : <Video size={18} />} {locked ? 'Débloquer ce modèle avec Pro' : 'Créer la vidéo'}
-        </button>
+        {locked ? (
+          <div className="mt-4 space-y-2">
+            <button type="button" onClick={onOpenPro} className="shop-btn w-full bg-amber-400 py-4 text-base text-ink hover:bg-amber-300">
+              <Crown size={18} /> Débloquer ce modèle avec Pro
+            </button>
+            <button type="button" onClick={exportVideo} disabled={exporting || !items.length} className="shop-btn-ghost w-full disabled:opacity-50">
+              {exporting ? <Loader2 size={16} className="animate-spin" /> : <Video size={16} />} Essayer gratuitement (avec filigrane)
+            </button>
+          </div>
+        ) : (
+          <button type="button" onClick={exportVideo} disabled={exporting || !items.length} className="shop-btn-primary mt-4 w-full py-4 text-base disabled:opacity-50">
+            {exporting ? <Loader2 size={18} className="animate-spin" /> : <Video size={18} />} Créer la vidéo
+          </button>
+        )}
         <p className="mt-2 text-center text-xs text-ink-muted">La vidéo est créée sur votre appareil. Gardez cette page ouverte pendant l'enregistrement.</p>
 
         {result && (
@@ -426,7 +437,12 @@ export default function StudioEditor({ products, storeName, status, onUseVideo, 
             {canShare && (
               <button type="button" onClick={share} className="shop-btn-ghost w-full"><Share2 size={16} /> Partager</button>
             )}
-            {!result.clean && <p className="text-center text-xs text-ink-muted">Vidéo avec filigrane.</p>}
+            {result.trial ? (
+              <p className="rounded-xl bg-amber-50 p-3 text-center text-sm text-amber-900">
+                Version d'essai. Elle vous plaît ?{' '}
+                <button type="button" onClick={onOpenPro} className="font-bold text-orange-700 underline">Passez Pro pour l'avoir sans filigrane</button>
+              </p>
+            ) : !result.clean && <p className="text-center text-xs text-ink-muted">Vidéo avec filigrane.</p>}
           </div>
         )}
       </Card>

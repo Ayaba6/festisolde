@@ -473,24 +473,25 @@ export const POSTER_KINDS = { single: 'Produit vedette', grid: 'Catalogue', anno
 export const maxItemsFor = (kind) => (kind === 'single' ? 1 : kind === 'grid' ? 6 : 0);
 
 // Bandeau « aperçu » sur les modèles verrouillés
-function drawLocked(c, H) {
+function drawLocked(c, H, text = 'APERÇU · STUDIO PRO', strong = false) {
   c.save();
   c.translate(PW / 2, H / 2);
   c.rotate(-0.5);
   c.font = '700 58px Poppins';
   c.textAlign = 'center';
-  c.fillStyle = 'rgba(255,255,255,.35)';
-  c.strokeStyle = 'rgba(0,0,0,.25)';
+  c.fillStyle = strong ? 'rgba(255,255,255,.55)' : 'rgba(255,255,255,.35)';
+  c.strokeStyle = strong ? 'rgba(0,0,0,.4)' : 'rgba(0,0,0,.25)';
   c.lineWidth = 2;
   for (let k = -4; k <= 4; k++) {
-    c.strokeText('APERÇU · STUDIO PRO', 0, k * 230);
-    c.fillText('APERÇU · STUDIO PRO', 0, k * 230);
+    c.strokeText(text, 0, k * 230);
+    c.fillText(text, 0, k * 230);
   }
   c.restore();
 }
 
 // Dessine l'affiche sur un contexte déjà dimensionné à PW × H (multiplié par scale)
-export function drawPoster(ctx, tpl, data, H, { scale = 1, locked = false } = {}) {
+// locked : bandeau « aperçu » ; trial : bandeau « version d'essai » (export sans formule Pro)
+export function drawPoster(ctx, tpl, data, H, { scale = 1, locked = false, trial = false } = {}) {
   ctx.save();
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
   ctx.textBaseline = 'alphabetic';
@@ -510,18 +511,19 @@ export function drawPoster(ctx, tpl, data, H, { scale = 1, locked = false } = {}
   } catch (err) {
     console.error(err);
   }
-  if (locked) drawLocked(ctx, H);
+  if (trial) drawLocked(ctx, H, 'VERSION D’ESSAI · FESTISOLDE', true);
+  else if (locked) drawLocked(ctx, H);
   ctx.restore();
 }
 
 // Rendu final hors écran ; renvoie un Blob PNG
-export function renderPoster(tpl, data, format) {
+export function renderPoster(tpl, data, format, { trial = false } = {}) {
   const f = POSTER_FORMATS[format] || POSTER_FORMATS.story;
   const scale = f.scale || 1;
   const canvas = document.createElement('canvas');
   canvas.width = Math.round(PW * scale);
   canvas.height = Math.round(f.h * scale);
-  drawPoster(canvas.getContext('2d'), tpl, data, f.h, { scale });
+  drawPoster(canvas.getContext('2d'), tpl, data, f.h, { scale, trial });
   return new Promise((res, rej) => canvas.toBlob((b) => (b ? res(b) : rej(new Error('Image impossible à créer.'))), 'image/png'));
 }
 
