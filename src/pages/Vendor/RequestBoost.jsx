@@ -71,7 +71,7 @@ export default function RequestBoost() {
   }, []);
 
   const generateWhatsAppLink = () => {
-    const phoneNumber = "22670189912"; 
+    const phoneNumber = "22678008245"; 
     const pack = packs.find(p => p.id === selectedPack);
     const product = userProducts.find(p => p.id === selectedProductId);
     const message = `Bonjour Festisolde ! 👋\nJe souhaite activer un boost.\n\n🚀 Produit : ${product?.name}\n💎 Pack : ${pack?.name}\n💰 Montant : ${pack?.price} CFA`;

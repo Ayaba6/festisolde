@@ -78,7 +78,7 @@ export default function Aide() {
       <main className="shop-container max-w-5xl py-12">
         <div className="grid gap-4 md:grid-cols-3">
           {[
-            { icon: MessageCircle, title: 'WhatsApp', text: 'Le plus rapide', href: `https://wa.me/${SUPPORT_PHONE.replace('+', '')}`, cta: 'Écrire sur WhatsApp', cls: 'bg-[#25D366] text-white' },
+            { icon: MessageCircle, title: 'WhatsApp', text: 'Le plus rapide', href: 'https://wa.me/22678008245', cta: 'Écrire sur WhatsApp', cls: 'bg-[#25D366] text-white' },
             { icon: Phone, title: 'Téléphone', text: SUPPORT_PHONE_LABEL, href: `tel:${SUPPORT_PHONE}`, cta: 'Appeler', cls: 'bg-orange-50 text-orange-600' },
             { icon: Mail, title: 'E-mail', text: SUPPORT_EMAIL, href: `mailto:${SUPPORT_EMAIL}`, cta: 'Envoyer un e-mail', cls: 'bg-stone-100 text-ink' },
           ].map(({ icon: Icon, title, text, href, cta, cls }) => (

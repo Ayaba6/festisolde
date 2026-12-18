@@ -10,7 +10,7 @@ export default function Contact() {
       `Bonjour FestiSolde,\n\n${message}\n\n— ${name}` +
       (email ? ` (${email})` : '') +
       (subject ? `\nSujet : ${subject}` : '')
-    window.open(`https://wa.me/22670189912?text=${encodeURIComponent(text)}`, '_blank', 'noopener')
+    window.open(`https://wa.me/22678008245?text=${encodeURIComponent(text)}`, '_blank', 'noopener')
   }
 
   return (
@@ -45,7 +45,7 @@ export default function Contact() {
               detail="Discuter maintenant"
               sub="Réponse rapide"
               isLink
-              href="https://wa.me/22670189912"
+              href="https://wa.me/22678008245"
             />
             <ContactCard 
               icon={<Mail className="text-orange-600" />}

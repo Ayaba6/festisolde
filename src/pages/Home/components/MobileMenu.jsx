@@ -6,7 +6,7 @@ import {
 } from 'lucide-react';
 import { FESTIVAL, festivalPhase } from '@/lib/festival';
 
-const SUPPORT_WHATSAPP = '22670189912';
+const SUPPORT_WHATSAPP = '22678008245';
 
 const LINKS = [
   { name: 'Accueil', path: '/', icon: Home, end: true },
