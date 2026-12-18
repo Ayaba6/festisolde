@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
-  ArrowLeft, BadgeCheck, EyeOff, Eye, ExternalLink, MessageCircle, Mail, Trash2, Package, ShoppingBag, Wallet, PartyPopper, Loader2,
+  ArrowLeft, BadgeCheck, EyeOff, Eye, ExternalLink, MessageCircle, Mail, Trash2, Package, ShoppingBag, Wallet, PartyPopper, Loader2, Store, Gift,
 } from 'lucide-react';
 import { supabase } from '../../lib/supabaseClient';
 import { cleanPhone } from '../../lib/whatsapp';
@@ -145,6 +145,8 @@ export default function AdminStoreDetail() {
         </div>
       </Card>
 
+      <CatalogBox storeId={store.id} />
+
       {/* Chiffres */}
       <div className="mt-6 grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-4">
         <StatCard label="Ventes" value={formatF(detail.revenue)} hint="hors annulations" icon={Wallet} tone="green" />
@@ -222,5 +224,56 @@ export default function AdminStoreDetail() {
         </button>
       </Card>
     </div>
+  );
+}
+
+const PLAN_LABEL = { gratuit: 'Gratuit', plus: 'Boutique+', illimite: 'Boutique illimitée' };
+
+// Forfait boutique : articles en ligne et bonus offert par l'admin
+function CatalogBox({ storeId }) {
+  const [info, setInfo] = useState(undefined);
+  const [bonus, setBonus] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [saved, setSaved] = useState(false);
+
+  const load = useCallback(async () => {
+    const { data, error } = await supabase.rpc('admin_catalog_store', { p_store: storeId });
+    setInfo(error ? null : data);
+    if (!error) setBonus(String(data.bonus ?? 0));
+  }, [storeId]);
+  useEffect(() => { load(); }, [load]);
+
+  if (!info) return null;
+  const save = async () => {
+    setBusy(true);
+    const { error } = await supabase.rpc('admin_catalog_set_bonus', { p_store: storeId, p_bonus: Number(bonus) || 0 });
+    setBusy(false);
+    if (error) return window.alert(error.message);
+    setSaved(true);
+    setTimeout(() => setSaved(false), 2500);
+    load();
+  };
+
+  return (
+    <Card className="mt-6 flex flex-wrap items-end gap-4 p-5">
+      <div className="min-w-0 flex-1 basis-56">
+        <p className="flex items-center gap-2 text-sm font-semibold text-ink-muted"><Store size={16} /> Forfait boutique</p>
+        <p className="mt-1 text-lg font-extrabold">
+          {PLAN_LABEL[info.plan] || info.plan}
+          {info.plan !== 'gratuit' && info.active_until && <span className="text-sm font-semibold text-ink-muted"> · jusqu’au {dateFr(info.active_until)}</span>}
+        </p>
+        <p className="text-sm text-ink-muted">
+          {info.used} article{info.used > 1 ? 's' : ''} en ligne{info.limit != null ? ` sur ${info.limit}` : ' (illimité)'}
+          {info.hidden ? ` · ${info.hidden} masqué${info.hidden > 1 ? 's' : ''}` : ''}
+        </p>
+      </div>
+      <label className="text-sm font-semibold">
+        <span className="flex items-center gap-1.5 text-ink-muted"><Gift size={15} /> Articles offerts</span>
+        <input type="number" min="0" max="10000" inputMode="numeric" value={bonus} onChange={(e) => setBonus(e.target.value)} className="shop-input mt-1 w-28 py-2" />
+      </label>
+      <button type="button" onClick={save} disabled={busy || String(info.bonus) === bonus} className="shop-btn-dark px-4 py-2.5 text-sm disabled:opacity-40">
+        {busy && <Loader2 size={16} className="animate-spin" />} {saved ? 'Enregistré ✓' : 'Enregistrer'}
+      </button>
+    </Card>
   );
 }

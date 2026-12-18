@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ShoppingBag, Wallet, Store, Package, AlertTriangle, Clock, PartyPopper, MessageCircleOff, ChevronRight, RefreshCw, PackageX,
-  Clapperboard, Boxes, CheckCircle2,
+  Clapperboard, Boxes, CheckCircle2, Rocket,
 } from 'lucide-react';
 import { supabase } from '../../lib/supabaseClient';
 import { PageHeader, Card, SectionTitle, StatCard, PageLoader, formatF } from '../../components/vendor/ui';
@@ -21,8 +21,8 @@ export default function AdminOverview({ badges = {} }) {
     if (err) setError(err.message);
     else setData(d);
     // Abonnements : facultatif (migrations Studio / Stock Pro peut-être pas encore passées)
-    const [studio, stock] = await Promise.all([supabase.rpc('admin_studio_stats'), supabase.rpc('admin_stock_stats')]);
-    setSubs({ studio: studio.error ? null : studio.data, stock: stock.error ? null : stock.data });
+    const [studio, stock, catalog] = await Promise.all([supabase.rpc('admin_studio_stats'), supabase.rpc('admin_stock_stats'), supabase.rpc('admin_catalog_stats')]);
+    setSubs({ studio: studio.error ? null : studio.data, stock: stock.error ? null : stock.data, catalog: catalog.error ? null : catalog.data });
   };
 
   useEffect(() => { load(); }, []);
@@ -42,6 +42,7 @@ export default function AdminOverview({ badges = {} }) {
   const todos = [
     todo.withdrawals > 0 && { to: '/admin/retraits', icon: Wallet, tone: 'bg-orange-50 text-orange-900', text: `${todo.withdrawals} retrait${todo.withdrawals > 1 ? 's' : ''} à valider (${formatF(todo.withdrawals_amount)})` },
     badges.studio > 0 && { to: '/admin/studio', icon: Clapperboard, tone: 'bg-violet-50 text-violet-900', text: `${badges.studio} paiement${badges.studio > 1 ? 's' : ''} Studio pub à valider` },
+    badges.catalog > 0 && { to: '/admin/forfaits', icon: Rocket, tone: 'bg-orange-50 text-orange-900', text: `${badges.catalog} forfait${badges.catalog > 1 ? 's' : ''} boutique à valider` },
     badges.stock > 0 && { to: '/admin/stock', icon: Boxes, tone: 'bg-emerald-50 text-emerald-900', text: `${badges.stock} abonnement${badges.stock > 1 ? 's' : ''} Stock Pro à valider` },
     todo.stuck_orders > 0 && { to: '/admin/commandes?filtre=bloquees', icon: Clock, tone: 'bg-red-50 text-red-900', text: `${todo.stuck_orders} commande${todo.stuck_orders > 1 ? 's' : ''} non traitée${todo.stuck_orders > 1 ? 's' : ''} depuis plus de 48 h` },
     todo.stands_unpaid > 0 && { to: '/admin/festival', icon: PartyPopper, tone: 'bg-amber-50 text-amber-900', text: `${todo.stands_unpaid} stand${todo.stands_unpaid > 1 ? 's' : ''} réservé${todo.stands_unpaid > 1 ? 's' : ''} sans acompte` },
@@ -140,10 +141,16 @@ export default function AdminOverview({ badges = {} }) {
         <StatCard label="Stands encaissés" value={formatF(money.stands)} hint="festival" icon={PartyPopper} tone="orange" to="/admin/festival" />
       </div>
 
-      {(subs.studio || subs.stock) && (
+      {(subs.studio || subs.stock || subs.catalog) && (
         <>
           <div className="mt-8"><SectionTitle>Abonnements</SectionTitle></div>
           <div className="grid grid-cols-2 gap-3 md:gap-4 xl:grid-cols-4">
+            {subs.catalog && (
+              <>
+                <StatCard label="Forfaits boutique · ce mois" value={formatF(subs.catalog.revenue_month)} hint={`${formatF(subs.catalog.revenue_total)} au total`} icon={Rocket} tone="orange" to="/admin/forfaits" />
+                <StatCard label="Boutique+ / Illimitée" value={`${subs.catalog.plus} / ${subs.catalog.illimite}`} hint={`${subs.catalog.at_limit} boutique${subs.catalog.at_limit > 1 ? 's' : ''} à leur limite`} icon={Rocket} to="/admin/forfaits" />
+              </>
+            )}
             {subs.studio && (
               <>
                 <StatCard label="Studio pub · ce mois" value={formatF(subs.studio.revenue_month)} hint={`${formatF(subs.studio.revenue_total)} au total`} icon={Clapperboard} tone="orange" to="/admin/studio" />

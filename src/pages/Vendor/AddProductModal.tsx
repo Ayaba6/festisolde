@@ -5,6 +5,7 @@ import imageCompression from 'browser-image-compression';
 import { Modal, Field } from '../../components/vendor/ui';
 import { optionsToText } from '../../lib/productOptions';
 import { removeProductImages } from '../../lib/storage';
+import { isLimitError } from '../../lib/catalog';
 import { PROMO_PRESETS, presetEnd, dateInputValue, fromDateInput, promoEndLabel } from '../../lib/promo';
 
 const CATEGORIES = ['Vêtements', 'Chaussures', 'Accessoires', 'Beauté', 'Électronique', 'Maison', 'Packeo', 'Grossistes', 'Liquidation', 'Autre'];
@@ -49,7 +50,7 @@ const formFrom = (p: any) => ({
   sizes: optionsToText(p.sizes),
 });
 
-export default function AddProductModal({ storeId, productToEdit, duplicateFrom, onClose, onRefresh }: any) {
+export default function AddProductModal({ storeId, productToEdit, duplicateFrom, onClose, onRefresh, onLimit }: any) {
   const source = productToEdit || duplicateFrom;
   const [processing, setProcessing] = useState(false);
   const [error, setError] = useState('');
@@ -147,7 +148,14 @@ export default function AddProductModal({ storeId, productToEdit, duplicateFrom,
       const { error: dbError } = productToEdit
         ? await supabase.from('products').update(productData).eq('id', productToEdit.id)
         : await supabase.from('products').insert([productData]);
-      if (dbError) throw dbError;
+      if (dbError) {
+        // Limite d'articles atteinte : on libère les photos envoyées et on propose d'agrandir la boutique
+        if (!productToEdit && isLimitError(dbError.message)) {
+          removeProductImages(finalImages.filter((u: string) => !productPhotos(duplicateFrom || {}).includes(u)));
+          if (onLimit) return onLimit();
+        }
+        throw dbError;
+      }
       try { localStorage.setItem(LAST_CATEGORY_KEY, formData.category); } catch { /* stockage indisponible */ }
       // Photos retirées pendant la modification : on libère le stockage.
       if (productToEdit) {

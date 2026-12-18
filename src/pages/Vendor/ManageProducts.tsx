@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '../../lib/supabaseClient';
 import { Link } from 'react-router-dom';
-import { Plus, Minus, Trash2, Pencil, Package, Search, ExternalLink, Copy, Share2 } from 'lucide-react';
+import { Plus, Minus, Trash2, Pencil, Package, Search, ExternalLink, Copy, Share2, Eye, EyeOff } from 'lucide-react';
 import { promoActive, promoEndLabel } from '../../lib/promo';
 import ShareModal from '../../components/vendor/ShareModal';
 import AddProductModal from './AddProductModal';
 import { removeProductImages } from '../../lib/storage';
 import { PageHeader, Card, EmptyState, PageLoader, formatF } from '../../components/vendor/ui';
+import { CatalogMeter, UpgradeModal, useCatalogStatus } from '../../components/vendor/CatalogPlan';
+import { catalogUsage, isLimitError } from '../../lib/catalog';
 
 const priceOf = (p: any) => (promoActive(p) ? Number(p.sale_price) : Number(p.price) || 0);
 
@@ -71,7 +73,10 @@ export default function ManageProducts() {
   const [store, setStore] = useState<any>(null);
   const [sharing, setSharing] = useState<any>(null); // produit, ou 'catalogue'
   const [query, setQuery] = useState('');
-  const [filter, setFilter] = useState<'all' | 'low' | 'out'>('all');
+  const [filter, setFilter] = useState<'all' | 'low' | 'out' | 'hidden'>('all');
+  const catalog = useCatalogStatus();
+  const [upgrade, setUpgrade] = useState<string | false>(false); // fenêtre « Agrandir » : false = fermée, sinon la raison
+  const [toggling, setToggling] = useState<string | null>(null);
 
   useEffect(() => { fetchInitialData(); }, []);
 
@@ -109,15 +114,36 @@ export default function ManageProducts() {
   const onStockSaved = (id: string, stock: number) =>
     setProducts((list) => list.map((x) => (x.id === id ? { ...x, stock_quantity: stock } : x)));
 
-  const openNew = () => { setEditingProduct(null); setDuplicating(null); setIsModalOpen(true); };
+  const usage = catalogUsage(catalog.status);
+  const full = !!usage?.full;
+  const fullReason = usage?.limit != null ? `Vous avez atteint ${usage.limit} articles en ligne` : undefined;
+  const refreshAll = () => { fetchProducts(); catalog.refresh(); };
+
+  // Masquer / remettre en ligne (un article masqué ne compte pas dans la limite)
+  const toggleHidden = async (p: any) => {
+    if (!p.is_hidden && !window.confirm(`Masquer « ${p.name} » ? Il disparaît du site mais reste ici : vous pourrez le remettre en ligne.`)) return;
+    setToggling(p.id);
+    const { error } = await supabase.from('products').update({ is_hidden: !p.is_hidden }).eq('id', p.id);
+    setToggling(null);
+    if (error) {
+      if (isLimitError(error.message)) return setUpgrade(fullReason || 'Limite atteinte');
+      return alert(error.message.includes('is_hidden') ? 'Cette option arrive bientôt.' : error.message);
+    }
+    setProducts((list) => list.map((x) => (x.id === p.id ? { ...x, is_hidden: !p.is_hidden } : x)));
+    catalog.refresh();
+  };
+
+  const guardNew = (open: () => void) => () => (full ? setUpgrade(fullReason || 'Limite atteinte') : open());
+  const openNew = guardNew(() => { setEditingProduct(null); setDuplicating(null); setIsModalOpen(true); });
   const openEdit = (p: any) => { setEditingProduct(p); setDuplicating(null); setIsModalOpen(true); };
-  const openDuplicate = (p: any) => { setEditingProduct(null); setDuplicating(p); setIsModalOpen(true); };
+  const openDuplicate = (p: any) => guardNew(() => { setEditingProduct(null); setDuplicating(p); setIsModalOpen(true); })();
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
     return products.filter((p) => {
       if (q && !p.name?.toLowerCase().includes(q)) return false;
       const s = p.stock_quantity;
+      if (filter === 'hidden') return !!p.is_hidden;
       if (filter === 'low') return s !== null && s > 0 && s <= 2;
       if (filter === 'out') return s !== null && s <= 0;
       return true;
@@ -130,13 +156,15 @@ export default function ManageProducts() {
     all: products.length,
     low: products.filter((p) => p.stock_quantity !== null && p.stock_quantity > 0 && p.stock_quantity <= 2).length,
     out: products.filter((p) => p.stock_quantity !== null && p.stock_quantity <= 0).length,
+    hidden: products.filter((p) => p.is_hidden).length,
   };
+  const online = products.length - counts.hidden;
 
   return (
     <div>
       <PageHeader
         title="Mes produits"
-        subtitle={`${products.length} article${products.length > 1 ? 's' : ''} en vente`}
+        subtitle={`${online} article${online > 1 ? 's' : ''} en ligne${counts.hidden ? ` · ${counts.hidden} masqué${counts.hidden > 1 ? 's' : ''}` : ''}`}
         actions={
           <>
             {products.length > 0 && (
@@ -146,6 +174,10 @@ export default function ManageProducts() {
           </>
         }
       />
+
+      {catalog.status && products.length > 0 && (
+        <CatalogMeter status={catalog.status} onUpgrade={() => setUpgrade('')} className="mb-5" />
+      )}
 
       {products.length === 0 ? (
         <EmptyState
@@ -162,7 +194,8 @@ export default function ManageProducts() {
                 ['all', 'Tous'],
                 ['low', 'Stock faible'],
                 ['out', 'Épuisés'],
-              ] as const).map(([key, label]) => (
+                ...(counts.hidden ? [['hidden', 'Masqués']] : []),
+              ] as [typeof filter, string][]).map(([key, label]) => (
                 <button
                   key={key}
                   onClick={() => setFilter(key)}
@@ -181,17 +214,19 @@ export default function ManageProducts() {
           {/* Mobile : cartes */}
           <ul className="space-y-3 md:hidden">
             {visible.map((p) => (
-              <Card as="li" key={p.id} className="flex items-center gap-3 p-3">
-                <span className="h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-stone-100">
+              <Card as="li" key={p.id} className={`flex items-center gap-3 p-3 ${p.is_hidden ? 'bg-stone-50' : ''}`}>
+                <span className={`h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-stone-100 ${p.is_hidden ? 'opacity-40 grayscale' : ''}`}>
                   {p.image_url && <img src={p.image_url} alt="" className="h-full w-full object-cover" />}
                 </span>
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-semibold text-ink">{p.name}</p>
+                  {p.is_hidden && <HiddenTag />}
                   <p className="text-sm font-bold text-ink">{formatF(priceOf(p))}</p>
                   <PromoEnd product={p} />
                   <div className="mt-1"><StockStepper key={`${p.id}-${p.stock_quantity}`} product={p} onSaved={onStockSaved} /></div>
                 </div>
-                <div className="grid grid-cols-2 gap-1">
+                <div className="grid grid-cols-3 gap-1">
+                  <button onClick={() => toggleHidden(p)} disabled={toggling === p.id} className="rounded-lg p-2.5 text-ink-soft hover:bg-stone-100" aria-label={p.is_hidden ? `Remettre ${p.name} en ligne` : `Masquer ${p.name}`} title={p.is_hidden ? 'Remettre en ligne' : 'Masquer'}>{p.is_hidden ? <Eye size={17} /> : <EyeOff size={17} />}</button>
                   <button onClick={() => setSharing(p)} className="rounded-lg p-2.5 text-orange-600 hover:bg-orange-50" aria-label={`Partager ${p.name}`} title="Partager"><Share2 size={17} /></button>
                   <button onClick={() => openDuplicate(p)} className="rounded-lg p-2.5 text-ink-soft hover:bg-stone-100" aria-label={`Dupliquer ${p.name}`} title="Dupliquer (variante)"><Copy size={17} /></button>
                   <button onClick={() => openEdit(p)} className="rounded-lg p-2.5 text-ink-soft hover:bg-stone-100" aria-label={`Modifier ${p.name}`}><Pencil size={17} /></button>
@@ -218,15 +253,15 @@ export default function ManageProducts() {
                 {visible.map((p) => {
                   const promo = promoActive(p);
                   return (
-                    <tr key={p.id} className="transition hover:bg-stone-50/50">
+                    <tr key={p.id} className={`transition hover:bg-stone-50/50 ${p.is_hidden ? 'bg-stone-50/70' : ''}`}>
                       <td className="px-5 py-3">
                         <div className="flex items-center gap-3">
-                          <span className="h-12 w-12 shrink-0 overflow-hidden rounded-xl bg-stone-100">
+                          <span className={`h-12 w-12 shrink-0 overflow-hidden rounded-xl bg-stone-100 ${p.is_hidden ? 'opacity-40 grayscale' : ''}`}>
                             {p.image_url && <img src={p.image_url} alt="" className="h-full w-full object-cover" />}
                           </span>
                           <div className="min-w-0">
                             <p className="max-w-xs truncate font-semibold text-ink">{p.name}</p>
-                            <p className="text-sm text-ink-muted">{p.category || 'Sans catégorie'}</p>
+                            <p className="text-sm text-ink-muted">{p.is_hidden ? <HiddenTag /> : p.category || 'Sans catégorie'}</p>
                           </div>
                         </div>
                       </td>
@@ -241,6 +276,7 @@ export default function ManageProducts() {
                       <td className="px-5 py-3">
                         <div className="flex justify-end gap-1">
                           <Link to={`/produit/${p.id}`} target="_blank" className="rounded-lg p-2 text-ink-muted hover:bg-stone-100 hover:text-ink" aria-label={`Voir ${p.name}`}><ExternalLink size={17} /></Link>
+                          <button onClick={() => toggleHidden(p)} disabled={toggling === p.id} className="rounded-lg p-2 text-ink-muted hover:bg-stone-100 hover:text-ink" aria-label={p.is_hidden ? `Remettre ${p.name} en ligne` : `Masquer ${p.name}`} title={p.is_hidden ? 'Remettre en ligne' : 'Masquer'}>{p.is_hidden ? <Eye size={17} /> : <EyeOff size={17} />}</button>
                           <button onClick={() => setSharing(p)} className="rounded-lg p-2 text-orange-600 hover:bg-orange-50" aria-label={`Partager ${p.name}`} title="Partager"><Share2 size={17} /></button>
                           <button onClick={() => openDuplicate(p)} className="rounded-lg p-2 text-ink-muted hover:bg-stone-100 hover:text-ink" aria-label={`Dupliquer ${p.name}`} title="Dupliquer (variante)"><Copy size={17} /></button>
                           <button onClick={() => openEdit(p)} className="rounded-lg p-2 text-ink-muted hover:bg-stone-100 hover:text-ink" aria-label={`Modifier ${p.name}`}><Pencil size={17} /></button>
@@ -261,7 +297,7 @@ export default function ManageProducts() {
       {sharing && (
         <ShareModal
           product={sharing === 'catalogue' ? null : sharing}
-          products={products}
+          products={products.filter((p) => !p.is_hidden)}
           store={store}
           onClose={() => setSharing(null)}
         />
@@ -272,9 +308,23 @@ export default function ManageProducts() {
           productToEdit={editingProduct}
           duplicateFrom={duplicating}
           onClose={() => { setIsModalOpen(false); setEditingProduct(null); setDuplicating(null); }}
-          onRefresh={() => fetchProducts()}
+          onRefresh={refreshAll}
+          onLimit={() => { setIsModalOpen(false); setEditingProduct(null); setDuplicating(null); refreshAll(); setUpgrade(fullReason || 'Limite atteinte'); }}
+        />
+      )}
+      {upgrade !== false && (
+        <UpgradeModal
+          status={catalog.status}
+          storeName={store?.name}
+          reason={upgrade ? `${upgrade}. Choisissez un forfait pour en publier plus.` : undefined}
+          onClose={() => setUpgrade(false)}
+          onDone={() => catalog.refresh()}
         />
       )}
     </div>
   );
+}
+
+function HiddenTag() {
+  return <span className="inline-flex items-center gap-1 rounded-full bg-stone-200 px-2 py-0.5 text-[11px] font-bold text-ink-soft"><EyeOff size={11} /> Masqué · hors ligne</span>;
 }

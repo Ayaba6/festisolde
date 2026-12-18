@@ -54,7 +54,8 @@ export default function PublicStore() {
           .select('*, stores(name, slug)')
           .eq('store_id', storeData.id)
           .order('created_at', { ascending: false });
-        setProducts(productsData || []);
+        // Le vendeur voit aussi ses articles masqués (règles d'accès) : on ne montre que ceux en ligne
+        setProducts((productsData || []).filter((p) => !p.is_hidden));
       }
     } catch (error) {
       console.error('Erreur de chargement:', error.message);
