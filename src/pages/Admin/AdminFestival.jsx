@@ -68,7 +68,10 @@ export default function AdminFestival() {
     if (!phone) return null;
     if (phone.length === 8) phone = `226${phone}`; // numéro burkinabè saisi sans indicatif
     const due = standAmountDue(stand.amount_paid);
-    const text = `Bonjour ${stand.stores?.name}, c'est FestiSolde. Pour votre stand ${stand.category} au festival (${FESTIVAL.datesLabel.toLowerCase()}), ` +
+    const text = FESTIVAL.postponed
+      ? `Bonjour ${stand.stores?.name}, c'est FestiSolde. Le festival de décembre est reporté à 2027. ` +
+        `Vous aviez réservé un stand ${stand.category}${stand.amount_paid > 0 ? ` et déjà versé ${formatF(stand.amount_paid)}` : ''} : pouvons-nous en parler ici ?`
+      : `Bonjour ${stand.stores?.name}, c'est FestiSolde. Pour votre stand ${stand.category} au festival (${FESTIVAL.datesLabel.toLowerCase()}), ` +
       `il reste ${formatF(due)} à régler${stand.amount_paid >= FESTIVAL.deposit ? ` avant le ${FESTIVAL.balanceDeadline}` : ' pour garantir votre place'}. ` +
       `Vous pouvez payer depuis votre espace vendeur (Mon stand festival) ou nous répondre ici.`;
     return `https://wa.me/${phone}?text=${encodeURIComponent(text)}`;
@@ -102,7 +105,7 @@ export default function AdminFestival() {
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        {[['actifs', 'Actifs'], ['a-relancer', 'À relancer'], ['tous', 'Tous (avec annulés)']].map(([k, l]) => (
+        {[['actifs', 'Actifs'], ['a-relancer', FESTIVAL.postponed ? 'Pas tout payé' : 'À relancer'], ['tous', 'Tous (avec annulés)']].map(([k, l]) => (
           <button key={k} onClick={() => setFilter(k)} className={`rounded-full px-4 py-2 text-sm font-bold ${filter === k ? 'bg-ink text-white' : 'bg-white text-ink-soft ring-1 ring-stone-200'}`}>{l}</button>
         ))}
         <button onClick={load} className="ml-auto inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-bold ring-1 ring-stone-200" aria-label="Actualiser">
@@ -145,9 +148,9 @@ export default function AdminFestival() {
                           <Banknote size={14} /> Paiement reçu
                         </button>
                       )}
-                      {remind && s.status !== 'annule' && s.status !== 'paye' && (
+                      {remind && s.status !== 'annule' && (FESTIVAL.postponed || s.status !== 'paye') && (
                         <a href={remind} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 rounded-xl bg-[#25d366] px-3 py-2 text-xs font-bold text-ink">
-                          <MessageCircle size={14} /> Relancer
+                          <MessageCircle size={14} /> {FESTIVAL.postponed ? 'Prévenir' : 'Relancer'}
                         </a>
                       )}
                       {s.status !== 'annule' && (

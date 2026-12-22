@@ -137,6 +137,10 @@ begin
     v_stand festival_stands%rowtype;
     v_pay   uuid;
   begin
+    reset role;
+    -- Festival reporté : réservation rouverte le temps du test (tout est annulé à la fin).
+    grant execute on function reserve_festival_stand(text) to authenticated;
+    set local role authenticated;
     v_stand := reserve_festival_stand('Femme');
     if v_stand.status = 'reserve' and v_stand.amount_paid = 0 then raise notice 'OK  un vendeur réserve un stand (non payé)';
     else v_fail := v_fail + 1; raise warning 'ÉCHEC réservation de stand : %', v_stand.status; end if;

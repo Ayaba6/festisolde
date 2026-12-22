@@ -5,7 +5,7 @@ import {
 } from 'lucide-react';
 import Header from './Home/components/Header';
 import Footer from './Home/components/Footer';
-import { FESTIVAL, festivalPhase, countdown, totalPlaces, standWhatsappUrl } from '@/lib/festival';
+import { FESTIVAL, festivalPhase, countdown, totalPlaces, standWhatsappUrl, postponedWhatsappUrl } from '@/lib/festival';
 import { formatPrice } from './Store/ProductCard';
 import { supabase } from '@/lib/supabaseClient';
 
@@ -50,6 +50,39 @@ function CountdownBox({ value, label }) {
 }
 
 export default function Festival() {
+  return FESTIVAL.postponed ? <FestivalPostponed /> : <FestivalPage />;
+}
+
+function FestivalPostponed() {
+  useEffect(() => { document.title = `Festival ${FESTIVAL.name} — ${FESTIVAL.postponedLabel}`; }, []);
+
+  return (
+    <div className="flex min-h-screen flex-col bg-white text-ink">
+      <Header />
+      <section className="relative flex-1 overflow-hidden bg-ink text-white">
+        <img src="/festival/foule.webp" alt="" className="absolute inset-0 h-full w-full object-cover opacity-30" />
+        <div className="absolute inset-0 bg-gradient-to-r from-ink via-ink/85 to-ink/40" aria-hidden="true" />
+        <div className="shop-container relative py-16 md:py-28">
+          <p className="text-lg font-bold text-orange-400">Festival FestiSolde</p>
+          <h1 className="mt-2 text-5xl font-extrabold leading-[0.95] tracking-tight md:text-7xl">{FESTIVAL.postponedLabel}</h1>
+          <p className="mt-6 max-w-xl text-lg text-stone-200">
+            Le festival prévu en décembre 2026 n’aura pas lieu cette année. Nous préparons l’édition 2027 : les nouvelles dates seront annoncées ici.
+          </p>
+          <p className="mt-4 max-w-xl text-stone-300">Vous aviez réservé un stand ? Écrivez-nous, nous vous répondons directement.</p>
+          <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+            <Link to="/products" className="shop-btn-primary">Voir les bonnes affaires <ArrowRight size={18} /></Link>
+            <a href={postponedWhatsappUrl()} target="_blank" rel="noopener noreferrer" className="shop-btn border border-white/30 text-white hover:bg-white/10">
+              <MessageCircle size={18} /> Nous écrire
+            </a>
+          </div>
+        </div>
+      </section>
+      <Footer />
+    </div>
+  );
+}
+
+function FestivalPage() {
   const now = useNow();
   const phase = festivalPhase(now);
   const left = countdown(now);

@@ -4,7 +4,7 @@ import {
   PartyPopper, CalendarDays, MapPin, CheckCircle2, AlertCircle, Loader2, Smartphone, MessageCircle, Store, Clock,
 } from 'lucide-react';
 import { supabase } from '../../lib/supabaseClient';
-import { FESTIVAL, standAmountDue as nextAmount } from '../../lib/festival';
+import { FESTIVAL, postponedWhatsappUrl, standAmountDue as nextAmount } from '../../lib/festival';
 import { PageHeader, Card, PageLoader, formatF } from '../../components/vendor/ui';
 import { ONLINE_PAYMENT } from '../../lib/config';
 
@@ -123,10 +123,22 @@ export default function FestivalStand() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow={FESTIVAL.edition}
+        eyebrow={FESTIVAL.postponed ? undefined : FESTIVAL.edition}
         title="Mon stand au festival"
-        subtitle={`${FESTIVAL.datesLabel} · ${FESTIVAL.place}, ${FESTIVAL.city}`}
+        subtitle={FESTIVAL.postponed ? FESTIVAL.postponedLabel : `${FESTIVAL.datesLabel} · ${FESTIVAL.place}, ${FESTIVAL.city}`}
       />
+
+      {FESTIVAL.postponed && (
+        <Card className="p-6 md:p-8">
+          <p className="text-xl font-extrabold">Le festival est reporté à 2027</p>
+          <p className="mt-2 max-w-xl text-ink-muted">
+            Les réservations de stands sont fermées. {stand
+              ? 'Ne payez rien de plus : écrivez-nous pour la suite de votre réservation.'
+              : 'Elles rouvriront quand les nouvelles dates seront fixées.'}
+          </p>
+          <a href={postponedWhatsappUrl(store.name)} target="_blank" rel="noopener noreferrer" className="shop-btn-dark mt-5"><MessageCircle size={18} /> Nous écrire</a>
+        </Card>
+      )}
 
       {notice && (
         <p role="status" className={`flex items-start gap-3 rounded-2xl p-4 text-sm font-semibold ${notice.ok ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-50 text-amber-900'}`}>
@@ -147,9 +159,9 @@ export default function FestivalStand() {
               <p className="text-sm font-bold text-ink-muted">Catégorie</p>
               <p className="text-2xl font-extrabold">{stand.category}</p>
             </div>
-            <span className={`rounded-full px-3 py-1.5 text-sm font-bold ring-1 ${STATUS[stand.status]?.tone}`}>
+            {!FESTIVAL.postponed && <span className={`rounded-full px-3 py-1.5 text-sm font-bold ring-1 ${STATUS[stand.status]?.tone}`}>
               {STATUS[stand.status]?.label}
-            </span>
+            </span>}
           </div>
 
           <div className="mt-6">
@@ -162,14 +174,14 @@ export default function FestivalStand() {
             </div>
           </div>
 
-          {stand.status === 'reserve' && (
+          {!FESTIVAL.postponed && stand.status === 'reserve' && (
             <p className="mt-5 flex items-start gap-2 rounded-2xl bg-amber-50 p-4 text-sm text-amber-900">
               <Clock size={18} className="mt-0.5 shrink-0" />
               Votre place est bloquée 30 minutes. Elle n’est garantie qu’après l’acompte de {formatF(FESTIVAL.deposit)}.
             </p>
           )}
 
-          {stand.status !== 'paye' ? (
+          {FESTIVAL.postponed ? null : stand.status !== 'paye' ? (
             <div className={`mt-6 grid gap-3 ${ONLINE_PAYMENT ? 'sm:grid-cols-2' : ''}`}>
               {ONLINE_PAYMENT && <button onClick={payOnline} disabled={!!busy} className="shop-btn-primary">
                 {busy === 'pay' ? <Loader2 className="animate-spin" size={18} /> : <Smartphone size={18} />}
@@ -197,7 +209,7 @@ export default function FestivalStand() {
 
           {stand.status === 'reserve' && paid === 0 && (
             <button onClick={cancel} disabled={!!busy} className="mt-4 text-sm font-semibold text-ink-muted underline hover:text-red-600">
-              Annuler ou changer de catégorie
+              {FESTIVAL.postponed ? 'Annuler ma réservation' : 'Annuler ou changer de catégorie'}
             </button>
           )}
 
@@ -215,7 +227,7 @@ export default function FestivalStand() {
             </div>
           )}
         </Card>
-      ) : (
+      ) : !FESTIVAL.postponed && (
         <Card className="p-6 md:p-8">
           <p className="text-lg font-extrabold">1. Choisissez votre catégorie</p>
           <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3" role="radiogroup" aria-label="Catégorie du stand">
@@ -254,11 +266,11 @@ export default function FestivalStand() {
         </Card>
       )}
 
-      <Card className="grid gap-4 p-6 md:grid-cols-3">
+      {!FESTIVAL.postponed && <Card className="grid gap-4 p-6 md:grid-cols-3">
         <p className="flex items-start gap-3 text-sm"><CalendarDays size={18} className="mt-0.5 shrink-0 text-orange-600" /> {FESTIVAL.datesLabel}</p>
         <p className="flex items-start gap-3 text-sm"><MapPin size={18} className="mt-0.5 shrink-0 text-orange-600" /> {FESTIVAL.place}, {FESTIVAL.city}</p>
         <p className="text-sm"><strong>Règle du jeu :</strong> au moins -10 % sur tout le stand et 3 « Prix Festi » à -30 % ou plus.</p>
-      </Card>
+      </Card>}
     </div>
   );
 }

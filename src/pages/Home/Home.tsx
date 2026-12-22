@@ -49,8 +49,8 @@ export default function Home() {
 
       <FeaturedSection />
 
-      {/* Annonce du festival (disparaît après la dernière journée) */}
-      {festivalPhase() !== 'apres' && (
+      {/* Annonce du festival (absente s'il est reporté ou terminé) */}
+      {['avant', 'pendant'].includes(festivalPhase()) && (
         <section className="shop-container pt-10 md:pt-14">
           <Link
             to="/festival"

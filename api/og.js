@@ -77,9 +77,9 @@ export default async function handler(req, res) {
       }
     } else if (type === 'store' && slug === 'festival') {
       meta = {
-        title: 'Festival FestiSolde — du 18 au 27 décembre 2026',
-        description: 'Le festival des soldes de fin d’année à Dassasgho, près du canal (Ouagadougou) : 50 stands, prix cassés, espace enfants, jeux et tombola.',
-        image: `${SITE}/festival/og-festival.jpg`,
+        title: 'Festival FestiSolde — reporté à 2027',
+        description: 'Le festival prévu en décembre 2026 est reporté à 2027. Les nouvelles dates seront annoncées ici. En attendant, les bonnes affaires continuent en ligne.',
+        image: fallback.image, // og-festival.jpg porte les anciennes dates
         url: `${SITE}/festival`,
       };
     } else if (type === 'store' && SLUG_RE.test(slug || '')) {

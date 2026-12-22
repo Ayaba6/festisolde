@@ -49,7 +49,7 @@ describe('api/og (aperçus des liens partagés)', () => {
     const spy = vi.spyOn(globalThis, 'fetch');
     const { body } = await call({ type: 'store', slug: 'festival' });
     expect(spy).not.toHaveBeenCalled();
-    expect(og(body, 'title')).toMatch(/^Festival FestiSolde/);
-    expect(og(body, 'image').endsWith('/festival/og-festival.jpg')).toBe(true);
+    expect(og(body, 'title')).toMatch(/^Festival FestiSolde.*2027/);
+    expect(og(body, 'image')).not.toContain('og-festival'); // image aux anciennes dates
   });
 });

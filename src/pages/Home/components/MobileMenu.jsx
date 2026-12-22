@@ -19,7 +19,9 @@ const LINKS = [
 
 // Menu latéral mobile de la vitrine.
 export default function MobileMenu({ onClose, categories, onCategory, cartCount }) {
-  const showFestival = festivalPhase() !== 'apres';
+  const phase = festivalPhase();
+  const showFestival = phase !== 'apres'; // lien du menu
+  const promoteFestival = showFestival && phase !== 'reporte'; // grande carte
 
   useEffect(() => {
     const onKey = (e) => e.key === 'Escape' && onClose();
@@ -61,7 +63,7 @@ export default function MobileMenu({ onClose, categories, onCategory, cartCount 
 
         <div className="flex-1 overflow-y-auto px-4 pb-6">
           {/* Mise en avant du festival */}
-          {showFestival && (
+          {promoteFestival && (
             <Link
               to="/festival"
               onClick={onClose}

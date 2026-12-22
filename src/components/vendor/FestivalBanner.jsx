@@ -25,7 +25,9 @@ export default function FestivalBanner({ storeId }) {
       .then(({ data }) => setStatus(data && data.status !== 'annule' ? data.status : null));
   }, [storeId]);
 
-  if (festivalPhase() === 'apres') return null;
+  const postponed = FESTIVAL.postponed;
+  // Reporté : seuls les vendeurs qui ont un stand sont prévenus.
+  if (festivalPhase() === 'apres' || (postponed && !status)) return null;
 
   return (
     <Link
@@ -37,10 +39,10 @@ export default function FestivalBanner({ storeId }) {
       </span>
       <span className="min-w-0 flex-1">
         <span className="block text-xs font-extrabold uppercase tracking-[0.16em] text-orange-400">
-          Festival FestiSolde · {FESTIVAL.datesLabel.replace('Du ', 'du ')}
+          Festival FestiSolde · {postponed ? 'reporté à 2027' : FESTIVAL.datesLabel.replace('Du ', 'du ')}
         </span>
         <span className="mt-1 block text-[15px] font-bold md:text-lg">
-          {status ? LABELS[status] : `Réservez votre stand : ${FESTIVAL.categories.reduce((n, c) => n + c.places, 0)} places, ${FESTIVAL.place}`}
+          {postponed ? 'Ne payez rien de plus : voyez votre réservation de stand' : status ? LABELS[status] : `Réservez votre stand : ${FESTIVAL.categories.reduce((n, c) => n + c.places, 0)} places, ${FESTIVAL.place}`}
         </span>
       </span>
       <ChevronRight size={20} className="shrink-0" />

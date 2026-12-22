@@ -2,6 +2,10 @@
 // Ouagadougou est à l'heure GMT toute l'année : les dates sont en UTC.
 
 export const FESTIVAL = {
+  // Report : les dates ci-dessous ne sont plus affichées et les réservations sont fermées.
+  // Nouvelle édition : mettre false, changer les dates, et voir la migration 20261230000000_festival_reporte.sql.
+  postponed: true,
+  postponedLabel: 'Reporté à 2027',
   name: 'FestiSolde',
   edition: 'Festival de Noël 2026',
   start: '2026-12-18T00:00:00Z',
@@ -30,8 +34,9 @@ export const FESTIVAL = {
 export const totalPlaces = (festival = FESTIVAL) =>
   festival.categories.reduce((sum, c) => sum + c.places, 0);
 
-/** 'avant' | 'pendant' | 'apres' */
+/** 'reporte' | 'avant' | 'pendant' | 'apres' */
 export function festivalPhase(now = new Date(), festival = FESTIVAL) {
+  if (festival.postponed) return 'reporte';
   const t = now.getTime();
   if (t < Date.parse(festival.start)) return 'avant';
   if (t < Date.parse(festival.end)) return 'pendant';
@@ -52,6 +57,12 @@ export function standAmountDue(paid, festival = FESTIVAL) {
   if (p >= festival.standPrice) return 0;
   return p < festival.deposit ? festival.deposit - p : festival.standPrice - p;
 }
+
+/** Festival reporté : lien WhatsApp pour une question (stand déjà réservé, prochaine édition). */
+export const postponedWhatsappUrl = (storeName) =>
+  `https://wa.me/${FESTIVAL.whatsapp}?text=${encodeURIComponent(
+    `Bonjour FestiSolde, ${storeName ? `je suis ${storeName}. ` : ''}j’ai une question sur le festival reporté à 2027.`
+  )}`;
 
 /** Lien WhatsApp pré-rempli pour réserver un stand. */
 export function standWhatsappUrl(festival = FESTIVAL) {

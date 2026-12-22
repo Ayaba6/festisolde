@@ -87,7 +87,7 @@ export default function Header({ searchQuery, setSearchQuery }) {
           {festivalPhase() !== 'apres' ? (
             <Link to="/festival" className="flex items-center gap-2 truncate font-semibold text-white hover:text-orange-300">
               <PartyPopper size={14} className="shrink-0 text-orange-400" />
-              <span className="truncate">Festival FestiSolde · {FESTIVAL.datesLabel.replace('Du ', 'du ')} à {FESTIVAL.place.split(',')[0]}</span>
+              <span className="truncate">Festival FestiSolde · {FESTIVAL.postponed ? 'reporté à 2027' : `${FESTIVAL.datesLabel.replace('Du ', 'du ')} à ${FESTIVAL.place.split(',')[0]}`}</span>
             </Link>
           ) : (
             <p className="flex items-center gap-2 truncate text-stone-300">

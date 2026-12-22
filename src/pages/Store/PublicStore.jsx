@@ -5,6 +5,7 @@ import { useCart } from '../../context/CartContext';
 import { ProductCard, ProductCardSkeleton } from './ProductCard';
 import { Share2, Check, ShoppingBag, BadgeCheck, MessageCircle, Search, PackageOpen, ArrowRight, PartyPopper } from 'lucide-react';
 import StoreReviews, { RatingBadge } from '../../components/reviews/StoreReviews';
+import { FESTIVAL } from '../../lib/festival';
 import { useStoreReviews } from '../../components/reviews/useStoreReviews';
 
 export default function PublicStore() {
@@ -179,7 +180,7 @@ export default function PublicStore() {
                 {store.is_verified ? ' · Vendeur vérifié' : ''}
               </p>
               <RatingBadge summary={reviews} href="#avis" className="mt-1" />
-              {festivalStand && (
+              {festivalStand && !FESTIVAL.postponed && (
                 <Link to="/festival" className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-ink px-3 py-1 text-xs font-bold text-white hover:bg-ink-soft">
                   <PartyPopper size={13} className="text-orange-400" /> Exposant Festival FestiSolde · {festivalStand}
                 </Link>
