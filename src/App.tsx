@@ -18,6 +18,8 @@ const Cart = lazy(() => import('./pages/Store/Cart'));
 const OrderSuccess = lazy(() => import('./pages/Store/OrderSuccess'));
 const PaymentReturn = lazy(() => import('./pages/Store/PaymentReturn'));
 const OrderTracking = lazy(() => import('./pages/Store/OrderTracking'));
+const Affiliation = lazy(() => import('./pages/Affiliation'));
+const VendorAffiliation = lazy(() => import('./pages/Vendor/VendorAffiliation'));
 const Settings = lazy(() => import('./components/Settings'));
 import Home from './pages/Home/Home';
 const Shop = lazy(() => import('./pages/Home/components/Shop'));
@@ -38,11 +40,12 @@ const Clients = lazy(() => import('./pages/Vendor/Clients'));
 const PromoCodes = lazy(() => import('./pages/Vendor/PromoCodes'));
 const StockPro = lazy(() => import('./pages/Vendor/StockPro'));
 import ShopLayout from './components/ShopLayout';
+import { captureRef } from './lib/affiliate';
 
 import {
   LayoutDashboard, Package, LogOut, ExternalLink, Wallet,
   Palette, Settings as SettingsIcon, Menu, X, Zap, BarChart3, Loader2, PartyPopper, Clapperboard, Calculator, BookUser,
-  Ticket, Boxes,
+  Ticket, Boxes, Handshake,
 } from 'lucide-react';
 
 const getSubdomain = () => window.location.hostname.split('.')[0];
@@ -59,6 +62,7 @@ const VENDOR_SECONDARY = [
   { to: '/caisse', icon: Calculator, label: 'Caisse (comptoir)' },
   { to: '/revenus/clients', icon: BookUser, label: 'Mes clients' },
   { to: '/products-manage/codes-promo', icon: Ticket, label: 'Codes promo' },
+  { to: '/products-manage/affiliation', icon: Handshake, label: 'Affiliation' },
   { to: '/studio', icon: Clapperboard, label: 'Studio pub' },
   { to: '/festival/mon-stand', icon: PartyPopper, label: 'Mon stand festival' },
   { to: '/ma-boutique', icon: Palette, label: 'Ma vitrine' },
@@ -116,6 +120,8 @@ export default function App() {
   const secondaryNav = stockOn ? [VENDOR_SECONDARY[0], STOCK_LINK, ...VENDOR_SECONDARY.slice(1)] : VENDOR_SECONDARY;
 
   useEffect(() => { setIsMobileMenuOpen(false); }, [location.pathname]);
+  // Lien affilié (?ref=CODE) : retenu 30 jours pour la commande ou l'inscription
+  useEffect(() => { captureRef(location.search); }, [location.search]);
 
   const showVendorUI = !!user && isAdmin === false && VENDOR_PATHS.includes(location.pathname);
 
@@ -126,8 +132,8 @@ export default function App() {
   );
 
   const pageLoader = <div className="flex min-h-[60vh] items-center justify-center"><Loader2 className="animate-spin text-orange-600" size={28} /></div>;
-  // Après connexion : l'admin va sur son tableau de bord, le vendeur sur le sien
-  const homeFor = isAdmin ? '/admin' : '/dashboard';
+  // Après connexion : l'admin va sur son tableau de bord, le vendeur et l'affilié sur le leur
+  const homeFor = isAdmin ? '/admin' : user?.user_metadata?.affiliate ? '/affiliation' : '/dashboard';
   const signedInHome = user && isAdmin === null ? pageLoader : <Navigate to={homeFor} replace />;
   // Pages de l'espace vendeur : interdites au compte administrateur
   const vendor = (el: JSX.Element) => {
@@ -257,6 +263,8 @@ export default function App() {
             <Route path="/caisse" element={vendor(<Caisse />)} />
             <Route path="/revenus/clients" element={vendor(<Clients />)} />
             <Route path="/products-manage/codes-promo" element={vendor(<PromoCodes />)} />
+            <Route path="/products-manage/affiliation" element={vendor(<VendorAffiliation />)} />
+            <Route path="/affiliation" element={<ShopLayout><Affiliation user={user} /></ShopLayout>} />
             <Route path="/products-manage/stock" element={vendor(<StockPro />)} />
             <Route path="/revenus" element={vendor(<Revenues />)} />
             <Route path="/withdrawal-history" element={vendor(<WithdrawalHistory />)} />

@@ -6,6 +6,7 @@ import { Modal, Field } from '../../components/vendor/ui';
 import { optionsToText } from '../../lib/productOptions';
 import { removeProductImages } from '../../lib/storage';
 import { isLimitError } from '../../lib/catalog';
+import { parseRate, affiliateGain } from '../../lib/affiliate';
 import { PROMO_PRESETS, presetEnd, dateInputValue, fromDateInput, promoEndLabel } from '../../lib/promo';
 
 const CATEGORIES = ['Vêtements', 'Chaussures', 'Accessoires', 'Beauté', 'Électronique', 'Maison', 'Packeo', 'Grossistes', 'Liquidation', 'Autre'];
@@ -36,6 +37,7 @@ const blankForm = (category = '') => ({
   stock_quantity: 1 as any,
   colors: '',
   sizes: '',
+  affiliate_rate: '' as any,
 });
 
 const formFrom = (p: any) => ({
@@ -48,6 +50,7 @@ const formFrom = (p: any) => ({
   stock_quantity: p.stock_quantity ?? 1,
   colors: optionsToText(p.colors),
   sizes: optionsToText(p.sizes),
+  affiliate_rate: p.affiliate_rate ?? '',
 });
 
 export default function AddProductModal({ storeId, productToEdit, duplicateFrom, onClose, onRefresh, onLimit }: any) {
@@ -108,6 +111,9 @@ export default function AddProductModal({ storeId, productToEdit, duplicateFrom,
     if (salePrice !== null && salePrice >= price) return setError('Le prix promo doit être inférieur au prix normal.');
     if (salePrice !== null && formData.sale_ends_at && new Date(formData.sale_ends_at) <= new Date()) return setError('La date de fin de promo est déjà passée.');
 
+    const affiliateRate = parseRate(formData.affiliate_rate);
+    if (affiliateRate === undefined) return setError('Le pourcentage d’affiliation doit être un nombre entier de 1 à 50.');
+
     setProcessing(true);
     try {
       const { data: { user } } = await supabase.auth.getUser();
@@ -145,6 +151,9 @@ export default function AddProductModal({ storeId, productToEdit, duplicateFrom,
         productData.sale_ends_at = salePrice === null ? null : formData.sale_ends_at || null;
       }
 
+      // Envoyé seulement s'il sert (la colonne vient de la migration « affiliation »).
+      if (affiliateRate || productToEdit?.affiliate_rate) productData.affiliate_rate = affiliateRate;
+
       const { error: dbError } = productToEdit
         ? await supabase.from('products').update(productData).eq('id', productToEdit.id)
         : await supabase.from('products').insert([productData]);
@@ -178,7 +187,9 @@ export default function AddProductModal({ storeId, productToEdit, duplicateFrom,
       setError(
         msg.includes('sale_ends_at')
           ? 'La fin de promo programmée n’est pas encore activée. Choisissez « Sans fin » ou réessayez plus tard.'
-          : msg || 'Enregistrement impossible.'
+          : msg.includes('affiliate_rate')
+            ? 'L’affiliation n’est pas encore activée. Videz le pourcentage ou réessayez plus tard.'
+            : msg || 'Enregistrement impossible.'
       );
     } finally {
       setProcessing(false);
@@ -336,7 +347,7 @@ export default function AddProductModal({ storeId, productToEdit, duplicateFrom,
             <span>
               <span className="block text-sm font-bold text-ink">Plus de détails</span>
               <span className="block text-xs text-ink-muted">
-                Stock : {formData.stock_quantity || 0} · description, couleurs, tailles, pack
+                Stock : {formData.stock_quantity || 0} · description, couleurs, tailles, pack, affiliation
               </span>
             </span>
             <ChevronDown size={18} className={`shrink-0 text-ink-muted transition ${showMore ? 'rotate-180' : ''}`} />
@@ -374,6 +385,14 @@ export default function AddProductModal({ storeId, productToEdit, duplicateFrom,
                   <input className="shop-input" value={formData.sizes} onChange={set('sizes')} placeholder="M, L, XL" />
                 </Field>
               </div>
+              <Field label="Commission affilié (%)" hint="(facultatif, de 1 à 50)">
+                <input type="number" min={1} max={50} inputMode="numeric" className="shop-input" value={formData.affiliate_rate} onChange={set('affiliate_rate')} placeholder="10" />
+                <span className="mt-1.5 block text-sm text-ink-muted">
+                  {parseRate(formData.affiliate_rate) && Number(formData.price) > 0
+                    ? `Un affilié gagne ${affiliateGain(formData.sale_price || formData.price, formData.affiliate_rate).toLocaleString('fr-FR')} F par vente livrée, à votre charge.`
+                    : 'Des affiliés partagent cet article ; vous leur versez ce pourcentage sur chaque vente livrée.'}
+                </span>
+              </Field>
             </div>
           )}
         </div>

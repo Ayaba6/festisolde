@@ -17,6 +17,7 @@ const COLUMNS = [
     links: [
       { name: 'Ouvrir ma boutique', to: '/register' },
       { name: 'Espace vendeur', to: '/auth' },
+      { name: 'Devenir affilié', to: '/affiliation' },
       { name: 'Centre d’aide', to: '/aide' },
     ],
   },

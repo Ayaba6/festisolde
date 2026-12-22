@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ShoppingBag, Wallet, Store, Package, AlertTriangle, Clock, PartyPopper, MessageCircleOff, ChevronRight, RefreshCw, PackageX,
-  Clapperboard, Boxes, CheckCircle2, Rocket,
+  Clapperboard, Boxes, CheckCircle2, Rocket, Handshake,
 } from 'lucide-react';
 import { supabase } from '../../lib/supabaseClient';
 import { PageHeader, Card, SectionTitle, StatCard, PageLoader, formatF } from '../../components/vendor/ui';
@@ -44,6 +44,7 @@ export default function AdminOverview({ badges = {} }) {
     badges.studio > 0 && { to: '/admin/studio', icon: Clapperboard, tone: 'bg-violet-50 text-violet-900', text: `${badges.studio} paiement${badges.studio > 1 ? 's' : ''} Studio pub à valider` },
     badges.catalog > 0 && { to: '/admin/forfaits', icon: Rocket, tone: 'bg-orange-50 text-orange-900', text: `${badges.catalog} forfait${badges.catalog > 1 ? 's' : ''} boutique à valider` },
     badges.stock > 0 && { to: '/admin/stock', icon: Boxes, tone: 'bg-emerald-50 text-emerald-900', text: `${badges.stock} abonnement${badges.stock > 1 ? 's' : ''} Stock Pro à valider` },
+    badges.affiliates > 0 && { to: '/admin/affilies', icon: Handshake, tone: 'bg-orange-50 text-orange-900', text: `${badges.affiliates} retrait${badges.affiliates > 1 ? 's' : ''} d’affilié à verser` },
     todo.stuck_orders > 0 && { to: '/admin/commandes?filtre=bloquees', icon: Clock, tone: 'bg-red-50 text-red-900', text: `${todo.stuck_orders} commande${todo.stuck_orders > 1 ? 's' : ''} non traitée${todo.stuck_orders > 1 ? 's' : ''} depuis plus de 48 h` },
     todo.stands_unpaid > 0 && { to: '/admin/festival', icon: PartyPopper, tone: 'bg-amber-50 text-amber-900', text: `${todo.stands_unpaid} stand${todo.stands_unpaid > 1 ? 's' : ''} réservé${todo.stands_unpaid > 1 ? 's' : ''} sans acompte` },
     todo.stands_balance > 0 && { to: '/admin/festival', icon: PartyPopper, tone: 'bg-sky-50 text-sky-900', text: `${todo.stands_balance} stand${todo.stands_balance > 1 ? 's' : ''} avec solde à encaisser` },

@@ -9,6 +9,7 @@ import { buildOrderWhatsappUrl, cleanPhone } from '../../lib/whatsapp';
 import { ONLINE_PAYMENT } from '../../lib/config';
 import { cleanZones, deliveryFee, missingForFree } from '../../lib/delivery';
 import { normalizeCode, computeDiscount } from '../../lib/promoCodes';
+import { getRef } from '../../lib/affiliate';
 import { Ticket, X } from 'lucide-react';
 
 export default function Cart() {
@@ -107,7 +108,7 @@ export default function Cart() {
       }
 
       // 1. Création de la commande côté serveur (prix, stock et ventes calculés en base)
-      const { data: order, error: orderError } = await supabase.rpc('place_order', {
+      const orderArgs = {
         p_store_id: storeId,
         p_customer_name: customerInfo.name,
         p_customer_phone: customerInfo.phone,
@@ -121,7 +122,14 @@ export default function Cart() {
         })),
         ...(delivery.zones.length ? { p_delivery_zone: zone } : {}),
         ...(promo ? { p_promo_code: promo.code } : {}),
-      });
+      };
+      // Client venu par un lien affilié : la commission est enregistrée avec la commande.
+      const ref = getRef();
+      let { data: order, error: orderError } = ref
+        ? await supabase.rpc('place_order_ref', { ...orderArgs, p_ref: ref })
+        : await supabase.rpc('place_order', orderArgs);
+      // Affiliation pas encore installée en base : la commande passe quand même.
+      if (orderError?.code === 'PGRST202' && ref) ({ data: order, error: orderError } = await supabase.rpc('place_order', orderArgs));
 
       if (orderError) throw new Error(orderError.message);
 

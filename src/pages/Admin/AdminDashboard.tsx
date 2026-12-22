@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Routes, Route, NavLink, Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
-import { LayoutDashboard, Store, ShoppingBag, Wallet, PartyPopper, ShieldCheck, ExternalLink, Loader2, Clapperboard, Boxes, Bell, LayoutGrid, X, LogOut, Rocket } from 'lucide-react';
+import { LayoutDashboard, Store, ShoppingBag, Wallet, PartyPopper, ShieldCheck, ExternalLink, Loader2, Clapperboard, Boxes, Bell, LayoutGrid, X, LogOut, Rocket, Handshake } from 'lucide-react';
 import { supabase } from '../../lib/supabaseClient';
 import AdminOverview from './AdminOverview';
 import AdminStores from './AdminStores';
@@ -11,6 +11,7 @@ import AdminFestival from './AdminFestival';
 import AdminStudio from './AdminStudio';
 import AdminStock from './AdminStock';
 import AdminCatalog from './AdminCatalog';
+import AdminAffiliates from './AdminAffiliates';
 import { PageHeader } from '../../components/vendor/ui';
 
 type NavItem = { to: string; label: string; short: string; icon: any; end?: boolean; badge?: string };
@@ -30,6 +31,7 @@ const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
       { to: '/admin/forfaits', label: 'Forfaits boutique', short: 'Forfaits', icon: Rocket, badge: 'catalog' },
       { to: '/admin/studio', label: 'Studio pub', short: 'Studio', icon: Clapperboard, badge: 'studio' },
       { to: '/admin/stock', label: 'Stock Pro', short: 'Stock', icon: Boxes, badge: 'stock' },
+      { to: '/admin/affilies', label: 'Affiliés', short: 'Affiliés', icon: Handshake, badge: 'affiliates' },
       { to: '/admin/festival', label: 'Festival', short: 'Festival', icon: PartyPopper },
     ],
   },
@@ -85,7 +87,8 @@ export default function AdminDashboard() {
         count('studio_requests', 'en_attente'),
         count('stock_requests', 'en_attente'),
         count('catalog_requests', 'en_attente'),
-      ]).then(([withdrawals, studio, stock, catalog]) => setBadges({ withdrawals, studio, stock, catalog }));
+        count('affiliate_payouts', 'en_cours'),
+      ]).then(([withdrawals, studio, stock, catalog, affiliates]) => setBadges({ withdrawals, studio, stock, catalog, affiliates }));
     refresh();
     // Nouvelle demande : les compteurs se mettent à jour tout seuls.
     const channel = supabase
@@ -94,6 +97,7 @@ export default function AdminDashboard() {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'studio_requests' }, refresh)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'stock_requests' }, refresh)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'catalog_requests' }, refresh)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'affiliate_payouts' }, refresh)
       .subscribe();
     return () => { supabase.removeChannel(channel); };
   }, [allowed]);
@@ -107,7 +111,7 @@ export default function AdminDashboard() {
   }
   if (!allowed) return <Unauthorized />;
 
-  const pending = (badges.withdrawals || 0) + (badges.studio || 0) + (badges.stock || 0) + (badges.catalog || 0);
+  const pending = (badges.withdrawals || 0) + (badges.studio || 0) + (badges.stock || 0) + (badges.catalog || 0) + (badges.affiliates || 0);
   const moreBadge = MOBILE_MORE.reduce((n, i) => n + (i.badge ? badges[i.badge] || 0 : 0), 0);
   const current = NAV.find((i) => isActive(i, pathname));
   const moreActive = MOBILE_MORE.some((i) => isActive(i, pathname));
@@ -191,6 +195,7 @@ export default function AdminDashboard() {
             <Route path="retraits" element={<AdminWithdrawals />} />
             <Route path="studio" element={<AdminStudio />} />
             <Route path="stock" element={<AdminStock />} />
+            <Route path="affilies" element={<AdminAffiliates />} />
             <Route path="forfaits" element={<AdminCatalog />} />
             <Route path="festival" element={<><PageHeader eyebrow="Administration" title="Festival" subtitle="Stands, paiements et relances" /><AdminFestival /></>} />
             <Route path="*" element={<Navigate to="/admin" replace />} />

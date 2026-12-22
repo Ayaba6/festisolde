@@ -3,6 +3,7 @@ import { supabase } from '@/lib/supabaseClient';
 import { Link } from 'react-router-dom';
 import { Loader2, ArrowRight, MailCheck } from 'lucide-react';
 import AuthLayout from './AuthLayout';
+import { getRef } from '../../lib/affiliate';
 
 // Aperçu de l'adresse de la boutique (le serveur fait la version définitive).
 const previewSlug = (name: string) =>
@@ -31,7 +32,7 @@ export default function Register() {
       const { data: authData, error: authError } = await supabase.auth.signUp({
         email: email.trim(),
         password,
-        options: { data: { store_name: storeName.trim() } },
+        options: { data: { store_name: storeName.trim(), ref: getRef() } }, // ref : affilié qui a parrainé la boutique
       });
       if (authError) throw authError;
       if (authData.user) setSentTo(email.trim());

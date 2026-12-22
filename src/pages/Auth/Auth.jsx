@@ -24,7 +24,7 @@ export default function Auth() {
       if (authError) throw authError;
       if (data?.user) {
         const { data: isAdmin } = await supabase.rpc('is_admin');
-        navigate(isAdmin ? '/admin' : '/dashboard');
+        navigate(isAdmin ? '/admin' : data.user.user_metadata?.affiliate ? '/affiliation' : '/dashboard');
       }
     } catch (err) {
       setError(
@@ -40,7 +40,7 @@ export default function Auth() {
   return (
     <AuthLayout
       title="Bon retour 👋"
-      subtitle="Connectez-vous pour gérer votre boutique."
+      subtitle="Connectez-vous à votre espace."
       footer={
         <>
           Pas encore vendeur ?{' '}
